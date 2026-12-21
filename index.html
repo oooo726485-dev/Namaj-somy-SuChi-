@@ -324,6 +324,7 @@
       };
 
       // বাংলাদেশ সবসময় UTC+6 (ডে-লাইট সেভিং নেই)। ফোনের টাইমজোন যা-ই হোক, এটাই ব্যবহার হবে।
+      const APP_VER = '3'; // নতুন সংস্করণ চিনতে ও পুরোনো ক্যাশ একবার মুছতে ব্যবহার হয়
       const TZ_NAME = 'Asia/Dhaka';
       const TZ_OFFSET_MS = 6 * 60 * 60 * 1000;
       const MONTHS_AHEAD = 6;          // কতো মাসের সময়সূচি জমা রাখা হবে
@@ -375,8 +376,8 @@
       const LS = {
         calendar: 'namaz:calendar_jamalpur_v3',
         calSync: 'namaz:calendar_synced_at',
-        offset: 'namaz:clock_offset_ms',
-        clockSync: 'namaz:clock_synced_at'
+        offset: 'namaz:clock_offset_v3',
+        clockSync: 'namaz:clock_synced_v3'
       };
 
       function sGet(k, f) {
@@ -399,6 +400,7 @@
       let offsetMs = Number(sGet(LS.offset, 0)) || 0;   // ইন্টারনেট সময় − ফোনের সময়
       let clockSyncedAt = Number(sGet(LS.clockSync, 0)) || 0;
       let clockSyncedThisSession = false;
+      let clockTried = false;
       let speechText = '';
       let lastActiveKey = null;
       let renderedDay = '';
@@ -548,24 +550,54 @@
         }
       ];
 
+      // সব উৎস একসাথে ডাকা হয়। যেগুলো একে অপরের সাথে মেলে (৯০ সেকেন্ডের মধ্যে) শুধু সেগুলোর সময় ধরা হয়,
+      // যাতে কোনো একটা সাইটের পুরোনো (ক্যাশ হওয়া) উত্তর অ্যাপের সময় নষ্ট করতে না পারে।
       async function syncClock() {
         if (!navigator.onLine) return false;
-        for (const src of CLOCK_SOURCES) {
+        const withTimeout = (p, ms) => Promise.race([
+          p,
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+        ]);
+        const results = await Promise.all(CLOCK_SOURCES.map(async (src) => {
           try {
             const t0 = Date.now();
-            const serverMs = await src();
+            const serverMs = await withTimeout(src(), 7000);
             const t1 = Date.now();
             // নেটওয়ার্ক দেরির অর্ধেক ধরে হিসাব
-            offsetMs = serverMs + (t1 - t0) / 2 - t1;
-            clockSyncedAt = serverMs;
-            clockSyncedThisSession = true;
-            sSet(LS.offset, offsetMs);
-            sSet(LS.clockSync, clockSyncedAt);
-            updateSyncNote();
-            return true;
-          } catch (e) {}
+            return { off: serverMs - (t0 + t1) / 2, rtt: t1 - t0 };
+          } catch (e) {
+            return null;
+          }
+        }));
+        clockTried = true;
+
+        const ok = results.filter(Boolean);
+        let best = [];
+        for (const a of ok) {
+          const grp = ok.filter((b) => Math.abs(b.off - a.off) <= 90000);
+          if (grp.length > best.length) best = grp;
         }
-        return false;
+
+        let pick = null;
+        if (best.length >= 2) {
+          pick = best.slice().sort((x, y) => x.rtt - y.rtt)[0];
+        } else if (ok.length === 1) {
+          // একটাই উৎস পাওয়া গেলে: ছোট পার্থক্য, অথবা ফোনের টাইমজোন বাংলাদেশের না হলে তবেই মানা হয়
+          const o = ok[0];
+          if (Math.abs(o.off) <= 120000 || new Date().getTimezoneOffset() !== -360) pick = o;
+        }
+        if (!pick) {
+          updateSyncNote();
+          return false;
+        }
+
+        offsetMs = pick.off;
+        clockSyncedAt = Date.now() + offsetMs;
+        clockSyncedThisSession = true;
+        sSet(LS.offset, offsetMs);
+        sSet(LS.clockSync, clockSyncedAt);
+        updateSyncNote();
+        return true;
       }
 
       // ---------- ইন্টারনেট: ৬ মাসের সময়সূচি ----------
@@ -671,6 +703,7 @@
 
       function updateSyncNote() {
         const el = $('syncNote');
+        const ver = ` · সংস্করণ ${toBn(APP_VER)}`;
         if (navigator.onLine && clockSyncedThisSession) {
           el.className = 'sync-note online';
           let upd = '';
@@ -684,14 +717,17 @@
           if (driftMin >= 1) {
             fix = ` · ফোনের ঘড়ি ${toBn(driftMin)} মিনিট ${offsetMs > 0 ? 'পিছিয়ে' : 'এগিয়ে'} ছিল, ঠিক করা হয়েছে`;
           }
-          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + fix + upd;
+          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + fix + upd + ver;
+        } else if (navigator.onLine && clockTried) {
+          el.className = 'sync-note offline';
+          el.textContent = '⚠️ ইন্টারনেট সময় মেলানো যায়নি — ফোনের ঘড়ি অনুযায়ী চলছে' + tzWarn() + ver;
         } else if (clockSyncedAt > 0) {
           const p = dhaka(clockSyncedAt);
           el.className = 'sync-note offline';
-          el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে` + tzWarn();
+          el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে` + tzWarn() + ver;
         } else {
           el.className = 'sync-note offline';
-          el.textContent = '📴 অফলাইন — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে' + tzWarn();
+          el.textContent = '📴 অফলাইন — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে' + tzWarn() + ver;
         }
       }
 
@@ -948,7 +984,31 @@
         if (document.visibilityState === 'visible') syncAll(false);
       });
 
-      if ('serviceWorker' in navigator) {
+      // একবারের পরিষ্কার: নতুন সংস্করণ প্রথমবার খুললে পুরোনো ক্যাশ ও ভুল ঘড়ির পার্থক্য মুছে নতুন করে লোড হয়
+      let migrating = false;
+      try {
+        if (localStorage.getItem('namaz:app_ver') !== APP_VER) {
+          localStorage.setItem('namaz:app_ver', APP_VER);
+          localStorage.removeItem('namaz:clock_offset_ms');
+          localStorage.removeItem('namaz:clock_synced_at');
+          migrating = true;
+          (async () => {
+            try {
+              if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map((r) => r.unregister()));
+              }
+              if (window.caches) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((k) => caches.delete(k)));
+              }
+            } catch (e) {}
+            location.reload();
+          })();
+        }
+      } catch (e) {}
+
+      if (!migrating && 'serviceWorker' in navigator) {
         navigator.serviceWorker.register('service-worker.js').catch(() => {});
       }
 
