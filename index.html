@@ -561,42 +561,47 @@
       }
 
       // ---------- ইন্টারনেট: ঘড়ি মেলানো ----------
-      // একাধিক উৎস চেষ্টা করা হয়; প্রথম যেটা কাজ করে সেটাই ব্যবহার হয়
+      // সব উৎস একসাথে ডাকা হয়; যেগুলো পরস্পর মেলে শুধু সেগুলোর সময় ধরা হয়।
+      const okJson = async (r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      };
       const CLOCK_SOURCES = [
-        // ঢাকা সময় সরাসরি (timeapi.io)
-        async () => {
-          const r = await fetch(`https://timeapi.io/api/time/current/zone?timeZone=${TZ_NAME}`, { cache: 'no-store' });
-          const j = await r.json();
+        // ১) অ্যাপের নিজের সাইটের সার্ভার: HEAD অনুরোধ সার্ভিস ওয়ার্কারের ক্যাশ এড়িয়ে সরাসরি নেটওয়ার্কে যায়,
+        //    আর নিজের সাইট হওয়ায় Date হেডার পড়া যায়। প্রতিবার আলাদা ?__t=... দেওয়া হয় যাতে পুরোনো কপি না আসে।
+        { n: 'সাইট', f: async () => {
+          const r = await fetch(`./manifest.json?__t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const v = Date.parse(r.headers.get('date') || '');
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v + (Number(r.headers.get('age')) || 0) * 1000 + 500;
+        } },
+        // ২) timeapi.io: ঢাকার সময় সরাসরি
+        { n: 'timeapi', f: async () => {
+          const j = await okJson(await fetch(`https://timeapi.io/api/time/current/zone?timeZone=${TZ_NAME}`, { cache: 'no-store' }));
           const str = String((j && j.dateTime) || '').replace(/(\.\d{3})\d*$/, '$1');
           const v = Date.parse(str + '+06:00');
           if (!isFinite(v) || v <= 0) throw new Error('bad');
           return v;
-        },
-        // GitHub সার্ভারের Date হেডার (সবসময় টাটকা, ক্যাশ হয় না)
-        async () => {
-          const r = await fetch('https://api.github.com/zen', { cache: 'no-store' });
-          const v = Date.parse(r.headers.get('date') || '');
-          if (!isFinite(v) || v <= 0) throw new Error('bad');
-          return v + 500;
-        },
-        async () => {
-          const r = await fetch(`https://api.aladhan.com/v1/currentTimestamp?zone=${TZ_NAME}`, { cache: 'no-store' });
-          const j = await r.json();
+        } },
+        // ৩) aladhan
+        { n: 'aladhan', f: async () => {
+          const j = await okJson(await fetch(`https://api.aladhan.com/v1/currentTimestamp?zone=${TZ_NAME}`, { cache: 'no-store' }));
           const v = Number(j && j.data);
           if (!isFinite(v) || v <= 0) throw new Error('bad');
           return v * 1000 + 500; // সেকেন্ডে কাটা, তাই গড়ে আধা সেকেন্ড যোগ
-        },
-        async () => {
-          const r = await fetch(`https://worldtimeapi.org/api/timezone/${TZ_NAME}`, { cache: 'no-store' });
-          const j = await r.json();
+        } },
+        // ৪) worldtimeapi
+        { n: 'worldtime', f: async () => {
+          const j = await okJson(await fetch(`https://worldtimeapi.org/api/timezone/${TZ_NAME}`, { cache: 'no-store' }));
           const v = Number(j && j.unixtime);
           if (!isFinite(v) || v <= 0) throw new Error('bad');
           return v * 1000 + 500;
-        }
+        } }
       ];
 
-      // সব উৎস একসাথে ডাকা হয়। যেগুলো একে অপরের সাথে মেলে (৯০ সেকেন্ডের মধ্যে) শুধু সেগুলোর সময় ধরা হয়,
-      // যাতে কোনো একটা সাইটের পুরোনো (ক্যাশ হওয়া) উত্তর অ্যাপের সময় নষ্ট করতে না পারে।
+      let clockReport = ''; // কোন উৎস পেরেছে/পারেনি, সমস্যা বোঝার জন্য
+
       async function syncClock() {
         // navigator.onLine-এর ওপর ভরসা করা হয় না (কিছু ফোনে ভুল বলে); সরাসরি চেষ্টা করে দেখা হয়
         const withTimeout = (p, ms) => Promise.race([
@@ -606,17 +611,19 @@
         const results = await Promise.all(CLOCK_SOURCES.map(async (src) => {
           try {
             const t0 = Date.now();
-            const serverMs = await withTimeout(src(), 7000);
+            const serverMs = await withTimeout(src.f(), 7000);
             const t1 = Date.now();
             // নেটওয়ার্ক দেরির অর্ধেক ধরে হিসাব
-            return { off: serverMs - (t0 + t1) / 2, rtt: t1 - t0 };
+            return { n: src.n, off: serverMs - (t0 + t1) / 2, rtt: t1 - t0 };
           } catch (e) {
-            return null;
+            const why = e && e.name === 'TypeError' ? 'নেটওয়ার্ক' : String((e && e.message) || 'ভুল').slice(0, 12);
+            return { n: src.n, fail: why };
           }
         }));
         clockTried = true;
+        clockReport = results.map((r) => (r.fail ? `${r.n} ✗ ${r.fail}` : `${r.n} ✓`)).join(' · ');
 
-        const ok = results.filter(Boolean);
+        const ok = results.filter((r) => !r.fail);
         clockResp = ok.length;
         clockTotal = results.length;
         let best = [];
@@ -747,7 +754,7 @@
       function updateSyncNote() {
         const el = $('syncNote');
         const ver = ` · সংস্করণ ${toBn(APP_VER)}`;
-        const cnt = ` (${toBn(clockResp)}/${toBn(clockTotal)} উৎস সাড়া দিয়েছে)`;
+        const cnt = ` (${toBn(clockResp)}/${toBn(clockTotal)} উৎস সাড়া দিয়েছে)` + (clockReport ? ` [${clockReport}]` : '');
         if (clockSyncedThisSession) {
           el.className = 'sync-note online';
           let upd = '';
