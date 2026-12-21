@@ -217,6 +217,66 @@
       font-weight: 700;
       color: #ffffff;
     }
+
+    [hidden] { display: none !important; }
+
+    .install-btn {
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      background: var(--badge-bg);
+      border: 1px solid rgba(125, 166, 227, 0.4);
+      border-radius: 999px;
+      padding: 9px 18px;
+      margin-bottom: 18px;
+      cursor: pointer;
+    }
+
+    .ramadan-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: left;
+      margin-bottom: 18px;
+      border-left: 5px solid #e0b252;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .ram-head {
+      font-size: 17px;
+      font-weight: 700;
+      color: #e0b252;
+      margin-bottom: 10px;
+    }
+
+    .ram-alert {
+      background: rgba(224, 178, 82, 0.18);
+      color: #ffe3a3;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.4;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .ram-count {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .ram-note {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -230,12 +290,25 @@
   <div class="date-line" id="dateLine"></div>
   <div class="clock-sub" id="clockSub">সময় লোড হচ্ছে...</div>
   <div class="sync-note" id="syncNote">সময় যাচাই করা হচ্ছে...</div>
+  <button class="install-btn" id="installBtn" type="button" hidden>📲 হোম স্ক্রিনে যোগ করুন</button>
 
   <div class="status-card">
     <div class="badge" id="badge">লোড হচ্ছে...</div>
     <div class="status-msg" id="statusMsg">নামাজের সময়সূচি যাচাই করা হচ্ছে...</div>
     <div class="countdown-label" id="countdownLabel">পরবর্তী ওয়াক্ত শুরু হতে বাকি</div>
     <div class="countdown-time" id="countdownTime">০০:০০:০০</div>
+  </div>
+
+  <!-- রমজান মাসে শুধু এই কার্ড দেখা যায় -->
+  <div class="ramadan-card" id="ramCard" hidden>
+    <div class="ram-head">🌙 রমজান মাস</div>
+    <div class="ram-alert" id="ramAlert" hidden></div>
+    <div class="countdown-label" id="ramLabel"></div>
+    <div class="ram-count" id="ramCount">০০:০০:০০</div>
+    <div class="prayer-row"><span>সেহরি শেষ</span><span id="ramSehri"></span></div>
+    <div class="prayer-row"><span>ফজরের আজান</span><span id="ramFajr"></span></div>
+    <div class="prayer-row"><span>ইফতার</span><span id="ramIftar"></span></div>
+    <div class="ram-note" id="ramNote"></div>
   </div>
 
   <div class="schedule-card">
@@ -274,6 +347,12 @@
 
       const KEYS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
+      // রমজান: সেহরির শেষ সময় ফজরের আজানের কত মিনিট আগে ধরা হবে।
+      // ইসলামিক ফাউন্ডেশনের তালিকায় ব্যবধান প্রায় ৩ মিনিট; নিরাপদ থাকতে ৪ মিনিট ধরা হয়েছে।
+      const SEHRI_GAP_MIN = 4;
+      // বাংলাদেশে চাঁদ দেখা সাধারণত সৌদি আরবের একদিন পরে, তাই হিজরি তারিখ থেকে এক দিন পিছিয়ে ধরা হয়।
+      const RAMADAN_SHIFT_DAYS = 1;
+
       const NAMES = {
         Fajr: "ফজর",
         Sunrise: "সূর্যোদয়",
@@ -301,7 +380,7 @@
 
       // ---------- লোকাল স্টোরেজ ----------
       const LS = {
-        calendar: 'namaz:calendar_jamalpur_v2',
+        calendar: 'namaz:calendar_jamalpur_v3',
         calSync: 'namaz:calendar_synced_at',
         offset: 'namaz:clock_offset_ms',
         clockSync: 'namaz:clock_synced_at'
@@ -385,6 +464,25 @@
 
       function hasTimingsFor(y, mo, d) {
         return !!calendar[dayKey(y, mo, d)];
+      }
+
+      // ---------- রমজান শনাক্ত (নেট ছাড়াও চলে) ----------
+      // সেভ করা হিজরি মাস থেকে; না থাকলে ফোনের হিজরি ক্যালেন্ডার থেকে
+      function hijriMonthOf(y, mo, d) {
+        const c = calendar[dayKey(y, mo, d)];
+        if (c && c.hm) return c.hm;
+        try {
+          const s = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { month: 'numeric', timeZone: 'UTC' })
+            .format(new Date(Date.UTC(y, mo, d, 12)));
+          return parseInt(s, 10) || 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function isRamadan(y, mo, d) {
+        const p = addDays(y, mo, d, -RAMADAN_SHIFT_DAYS);
+        return hijriMonthOf(p.y, p.mo, p.d) === 9;
       }
 
       // ---------- বাংলা বলা/লেখার সহায়ক ----------
@@ -480,7 +578,8 @@
             Dhuhr: cleanT(t.Dhuhr),
             Asr: cleanT(t.Asr),
             Maghrib: cleanT(t.Maghrib),
-            Isha: cleanT(t.Isha)
+            Isha: cleanT(t.Isha),
+            hm: Number(item.date.hijri && item.date.hijri.month && item.date.hijri.month.number) || 0
           };
         });
         return out;
@@ -558,7 +657,12 @@
         const el = $('syncNote');
         if (navigator.onLine && clockSyncedThisSession) {
           el.className = 'sync-note online';
-          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)';
+          let upd = '';
+          if (calSyncedAt > 0) {
+            const q = dhaka(calSyncedAt);
+            upd = ` · সময়সূচি আপডেট: ${toBn(q.d)} ${MONTHS_BN[q.mo]}`;
+          }
+          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + upd;
         } else if (clockSyncedAt > 0) {
           const p = dhaka(clockSyncedAt);
           el.className = 'sync-note offline';
@@ -606,9 +710,10 @@
         return { active: 'Isha', next: 'Fajr', nextTime: fajr, endTime: fajr, farz: true, T };
       }
 
-      function renderSchedule(active, T, dkey) {
-        if (renderedDay === dkey && renderedActive === active) return;
-        renderedDay = dkey;
+      function renderSchedule(active, T, dkey, ramToday) {
+        const cacheKey = dkey + (ramToday ? ':r' : '');
+        if (renderedDay === cacheKey && renderedActive === active) return;
+        renderedDay = cacheKey;
         renderedActive = active;
 
         const list = $('scheduleList');
@@ -618,10 +723,92 @@
           const [h, m] = T[k].split(':').map(Number);
           const row = document.createElement('div');
           row.className = 'prayer-row' + (active === k ? ' active' : '');
-          row.innerHTML = `<span>${NAMES[k]}</span><span>${fmt12(h, m)}</span>`;
+          const label = (k === 'Maghrib' && ramToday) ? 'মাগরিব (ইফতার)' : NAMES[k];
+          row.innerHTML = `<span>${label}</span><span>${fmt12(h, m)}</span>`;
           list.appendChild(row);
         });
         $('locLabel').textContent = PLACE.name;
+      }
+
+      // ---------- রমজান: সেহরি ও ইফতার ----------
+      function ramadanState(now, p) {
+        const ramToday = isRamadan(p.y, p.mo, p.d);
+        const nx = addDays(p.y, p.mo, p.d, 1);
+        const ramTomorrow = isRamadan(nx.y, nx.mo, nx.d);
+        if (!ramToday && !ramTomorrow) return { ramToday: false, show: false };
+
+        const T = timingsFor(p.y, p.mo, p.d);
+        const fajrT = atDhaka(p.y, p.mo, p.d, T.Fajr);
+        const iftarT = atDhaka(p.y, p.mo, p.d, T.Maghrib);
+        const sehriT = fajrT - SEHRI_GAP_MIN * 60000;
+
+        if (ramToday && now < iftarT) {
+          const stage = now < sehriT ? 'before' : (now < fajrT ? 'over' : 'fasting');
+          const target = stage === 'before' ? sehriT : (stage === 'over' ? fajrT : iftarT);
+          return { ramToday, show: true, stage, target, sehriT, fajrT, iftarT };
+        }
+
+        if (ramTomorrow) {
+          // আজ ইফতারের পর (বা রমজানের আগের দিন): আগামীকালের সেহরি
+          const T2 = timingsFor(nx.y, nx.mo, nx.d);
+          const fajr2 = atDhaka(nx.y, nx.mo, nx.d, T2.Fajr);
+          const iftar2 = atDhaka(nx.y, nx.mo, nx.d, T2.Maghrib);
+          const sehri2 = fajr2 - SEHRI_GAP_MIN * 60000;
+          return { ramToday, show: true, stage: 'night', target: sehri2, sehriT: sehri2, fajrT: fajr2, iftarT: iftar2 };
+        }
+        return { ramToday, show: false };
+      }
+
+      // কার্ড আঁকে এবং বলার জন্য বাড়তি বাক্য ফেরত দেয়
+      function renderRamadan(now, p) {
+        const st = ramadanState(now, p);
+        $('ramCard').hidden = !st.show;
+        if (!st.show) return { ramToday: st.ramToday, speech: '' };
+
+        const diff = Math.max(0, Math.floor((st.target - now) / 1000));
+        const dh = Math.floor(diff / 3600);
+        const dm = Math.floor((diff % 3600) / 60);
+        const ds = diff % 60;
+        const tf = (ms) => { const q = dhaka(ms); return fmt12(q.h, q.mi); };
+        const ts = (ms) => { const q = dhaka(ms); return clockBn(q.h, q.mi, true); };
+
+        const labels = {
+          before: 'সেহরি শেষ হতে বাকি',
+          over: 'ফজরের আজান হতে বাকি',
+          fasting: 'ইফতার হতে বাকি',
+          night: 'আগামীকাল সেহরি শেষ হতে বাকি'
+        };
+        $('ramLabel').textContent = labels[st.stage];
+        $('ramCount').textContent = `${toBn(pad(dh))}:${toBn(pad(dm))}:${toBn(pad(ds))}`;
+        $('ramSehri').textContent = tf(st.sehriT);
+        $('ramFajr').textContent = tf(st.fajrT);
+        $('ramIftar').textContent = tf(st.iftarT);
+        $('ramNote').textContent = `আজানের ${toBn(SEHRI_GAP_MIN)} মিনিট আগে সেহরি খাওয়া শেষ করুন।` +
+          (st.stage === 'night' ? ' এটি আগামীকালের সময়।' : '');
+
+        const alertEl = $('ramAlert');
+        if (st.stage === 'before' && diff <= 15 * 60) {
+          alertEl.hidden = false;
+          alertEl.textContent = `⏰ সেহরি শেষ হতে আর ${durationBn(diff, false)}। খাওয়া শেষ করুন।`;
+        } else if (st.stage === 'over') {
+          alertEl.hidden = false;
+          alertEl.textContent = 'সেহরির নির্ধারিত সময় শেষ হয়েছে।';
+        } else {
+          alertEl.hidden = true;
+        }
+
+        const left = durationBn(diff, true);
+        let speech = '';
+        if (st.stage === 'before') {
+          speech = ` রমজান মাস। সেহরি শেষ হতে বাকি ${left}। আজানের ${SEHRI_GAP_MIN} মিনিট আগে খাওয়া শেষ করুন।`;
+        } else if (st.stage === 'over') {
+          speech = ` সেহরির নির্ধারিত সময় শেষ হয়েছে। ইফতার হবে ${ts(st.iftarT)}।`;
+        } else if (st.stage === 'fasting') {
+          speech = ` ইফতার হতে বাকি ${left}।`;
+        } else {
+          speech = ` আগামীকাল সেহরি শেষ হবে ${ts(st.sehriT)}। আজানের ${SEHRI_GAP_MIN} মিনিট আগে খাওয়া শেষ করুন।`;
+        }
+        return { ramToday: st.ramToday, speech };
       }
 
       function tick() {
@@ -651,16 +838,20 @@
           $('badge').textContent = `এখন ${aName} ওয়াক্ত`;
           $('statusMsg').textContent = `এখন ${aName} নামাজের ওয়াক্ত চলছে। পরের নামাজ ${nextName}।`;
           $('countdownLabel').textContent = `${aName} ওয়াক্ত শেষ হতে বাকি`;
-          speechText = `${PLACE.name}। এখন সময় ${nowSpeech}। এখন ${aName} নামাজের ওয়াক্ত চলছে। ওয়াক্ত শেষ হতে বাকি ${leftText}।`;
+          speechText = `এখন সময় ${nowSpeech}। এখন ${aName} নামাজের ওয়াক্ত চলছে। ওয়াক্ত শেষ হতে বাকি ${leftText}।`;
         } else {
           $('badge').textContent = `এখন ফরজ নামাজের ওয়াক্ত নেই`;
           $('statusMsg').textContent = `এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}।`;
           $('countdownLabel').textContent = `${NAMES_GEN[info.next]} ওয়াক্ত শুরু হতে বাকি`;
-          speechText = `${PLACE.name}। এখন সময় ${nowSpeech}। এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}, শুরু হতে বাকি ${leftText}।`;
+          speechText = `এখন সময় ${nowSpeech}। এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}, শুরু হতে বাকি ${leftText}।`;
         }
 
         $('countdownTime').textContent = `${toBn(pad(dh))}:${toBn(pad(dm))}:${toBn(pad(ds))}`;
-        renderSchedule(info.active, info.T, dayKey(p.y, p.mo, p.d));
+
+        const ram = renderRamadan(now, p);
+        speechText += ram.speech;
+
+        renderSchedule(info.active, info.T, dayKey(p.y, p.mo, p.d), ram.ramToday);
       }
 
       let speakId = 0;
@@ -708,6 +899,27 @@
       }
 
       $('speakBtn').addEventListener('click', speak);
+
+      // "হোম স্ক্রিনে যোগ করুন" বাটন: ফোন ইনস্টল করতে দিলেই কেবল দেখা যায়
+      let deferredInstall = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstall = e;
+        $('installBtn').hidden = false;
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredInstall = null;
+        $('installBtn').hidden = true;
+      });
+      $('installBtn').addEventListener('click', async () => {
+        if (!deferredInstall) return;
+        try {
+          deferredInstall.prompt();
+          await deferredInstall.userChoice;
+        } catch (e) {}
+        deferredInstall = null;
+        $('installBtn').hidden = true;
+      });
 
       window.addEventListener('online', () => syncAll(true));
       window.addEventListener('offline', updateSyncNote);
