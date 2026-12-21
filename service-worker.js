@@ -2,7 +2,7 @@
 // কোনো নোটিফিকেশন বা পপআপ নেই: নতুন ভার্সন চুপচাপ ব্যাকগ্রাউন্ডে নেওয়া হয়
 // এবং পরের বার অ্যাপ খুললে কাজ করে।
 
-const CACHE = 'namaz-jamalpur-v1';
+const CACHE = 'namaz-jamalpur-v2';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {

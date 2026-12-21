@@ -359,7 +359,7 @@
       };
 
       // বাংলাদেশ সবসময় UTC+6 (ডে-লাইট সেভিং নেই)। ফোনের টাইমজোন যা-ই হোক, এটাই ব্যবহার হবে।
-      const APP_VER = '3'; // নতুন সংস্করণ চিনতে ও পুরোনো ক্যাশ একবার মুছতে ব্যবহার হয়
+      const APP_VER = '4'; // নতুন সংস্করণ চিনতে ও পুরোনো ক্যাশ একবার মুছতে ব্যবহার হয়
       const TZ_NAME = 'Asia/Dhaka';
       const TZ_OFFSET_MS = 6 * 60 * 60 * 1000;
       const MONTHS_AHEAD = 6;          // কতো মাসের সময়সূচি জমা রাখা হবে
@@ -567,10 +567,13 @@
         return r.json();
       };
       const CLOCK_SOURCES = [
-        // ১) অ্যাপের নিজের সাইটের সার্ভার: HEAD অনুরোধ সার্ভিস ওয়ার্কারের ক্যাশ এড়িয়ে সরাসরি নেটওয়ার্কে যায়,
-        //    আর নিজের সাইট হওয়ায় Date হেডার পড়া যায়। প্রতিবার আলাদা ?__t=... দেওয়া হয় যাতে পুরোনো কপি না আসে।
+        // ১) অ্যাপের নিজের সাইটের সার্ভার (শুধু https/http লিংকে খুললে কাজ করে; ফাইল হিসেবে খুললে বাদ)।
+        //    manifest.json-এর বদলে এখন পেজের নিজের ঠিকানায় HEAD পাঠানো হয়, তাই ৪০৪ আসবে না।
         { n: 'সাইট', f: async () => {
-          const r = await fetch(`./manifest.json?__t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          if (!/^https?:$/.test(location.protocol)) throw new Error('ফাইল-মোড');
+          const base = location.origin + location.pathname;
+          let r = await fetch(`${base}?__t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          if (!r.ok) r = await fetch(`${location.origin}/?__t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const v = Date.parse(r.headers.get('date') || '');
           if (!isFinite(v) || v <= 0) throw new Error('bad');
@@ -594,6 +597,22 @@
         // ৪) worldtimeapi
         { n: 'worldtime', f: async () => {
           const j = await okJson(await fetch(`https://worldtimeapi.org/api/timezone/${TZ_NAME}`, { cache: 'no-store' }));
+          const v = Number(j && j.unixtime);
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v * 1000 + 500;
+        } }
+        ,
+        // ৫) Cloudflare trace (ts=সেকেন্ড)
+        { n: 'cloudflare', f: async () => {
+          const r = await fetch(`https://www.cloudflare.com/cdn-cgi/trace?__t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const m = /ts=(\d+)/.exec(await r.text());
+          if (!m) throw new Error('bad');
+          return Number(m[1]) * 1000 + 500;
+        } },
+        // ৬) time.now
+        { n: 'timenow', f: async () => {
+          const j = await okJson(await fetch(`https://time.now/developer/api/timezone/${TZ_NAME}`, { cache: 'no-store' }));
           const v = Number(j && j.unixtime);
           if (!isFinite(v) || v <= 0) throw new Error('bad');
           return v * 1000 + 500;
