@@ -212,6 +212,33 @@
       color: #ffffff;
     }
 
+    .prayer-row.haram {
+      color: #fca5a5;
+    }
+
+    .extra-status {
+      margin: 4px 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(45, 112, 179, 0.25);
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .extra-status.haram {
+      background: rgba(220, 38, 38, 0.25);
+      color: #fecaca;
+    }
+
+    .prayer-row.haram span:first-child::before {
+      content: '🚫 ';
+    }
+
+    .prayer-row.sub span:first-child {
+      color: var(--muted);
+    }
+
     [hidden] { display: none !important; }
 
     .install-btn {
@@ -312,6 +339,14 @@
     <div id="scheduleList"></div>
   </div>
 
+  <div class="schedule-card">
+    <div class="schedule-header">
+      <span>আরও সময় (সেহরি, ইশরাক, চাস্ত, হারাম সময়)</span>
+    </div>
+    <div class="extra-status" id="extraStatus" hidden></div>
+    <div id="extraList"></div>
+  </div>
+
   <script>
     (function () {
       const $ = (id) => document.getElementById(id);
@@ -346,6 +381,12 @@
       const SEHRI_GAP_MIN = 4;
       // বাংলাদেশে চাঁদ দেখা সাধারণত সৌদি আরবের একদিন পরে, তাই হিজরি তারিখ থেকে এক দিন পিছিয়ে ধরা হয়।
       const RAMADAN_SHIFT_DAYS = 1;
+
+      // নামাজ পড়া নিষিদ্ধ (হারাম/মাকরুহ) সময় ও ইশরাকের আনুমানিক হিসাব (মিনিটে)।
+      // এগুলো প্রচলিত হিসাব; চাইলে এখানে সংখ্যা বদলানো যায়।
+      const HARAM_RISE_MIN = 15; // সূর্যোদয়ের পর যতক্ষণ নিষিদ্ধ (এরপর ইশরাক শুরু)
+      const HARAM_ZAWAL_MIN = 6; // জোহরের আগে দুপুরের নিষিদ্ধ সময়
+      const HARAM_SET_MIN = 15;  // সূর্যাস্তের আগে নিষিদ্ধ সময়
 
       const NAMES = {
         Fajr: "ফজর",
@@ -405,6 +446,8 @@
       let lastActiveKey = null;
       let renderedDay = '';
       let renderedActive = '__none__';
+      let renderedExtras = '';
+      let lastExtraKey = '__init__';
 
       // ---------- সময়: ঘড়ি + ঢাকা টাইমজোন ----------
       // সঠিক "এখন" = ফোনের ঘড়ি + সর্বশেষ ইন্টারনেট থেকে জানা পার্থক্য
@@ -788,6 +831,116 @@
         $('locLabel').textContent = PLACE.name;
       }
 
+      // ---------- আরও সময়: সেহরি/তাহাজ্জুদ, ইশরাক, চাস্ত, হারাম সময় ----------
+      const MIN_MS = 60000;
+
+      function extraTimes(T, y, mo, d) {
+        const at = (hhmm) => atDhaka(y, mo, d, hhmm);
+        const fajr = at(T.Fajr);
+        const sunrise = at(T.Sunrise);
+        const dhuhr = at(T.Dhuhr);
+        const asr = at(T.Asr);
+        const maghrib = at(T.Maghrib);
+        const isha = at(T.Isha);
+
+        // তাহাজ্জুদ: গত রাতের মাগরিব থেকে আজকের ফজর পর্যন্ত রাতের শেষ এক-তৃতীয়াংশ
+        const pv = addDays(y, mo, d, -1);
+        const Tp = timingsFor(pv.y, pv.mo, pv.d);
+        const prevMaghrib = atDhaka(pv.y, pv.mo, pv.d, Tp.Maghrib);
+        const tahajjudStart = prevMaghrib + Math.round(((fajr - prevMaghrib) * 2) / 3);
+        const sehriEnd = fajr - SEHRI_GAP_MIN * MIN_MS;
+
+        // চাস্ত: সূর্যোদয় থেকে সূর্যাস্তের দিনের এক-চতুর্থাংশ পার হলে শুরু, দুপুরের নিষিদ্ধ সময়ের আগে শেষ
+        const ishraqStart = sunrise + HARAM_RISE_MIN * MIN_MS;
+        const chastStart = sunrise + Math.round((maghrib - sunrise) / 4);
+        const zawalStart = dhuhr - HARAM_ZAWAL_MIN * MIN_MS;
+        const chastEnd = zawalStart;
+        const setStart = maghrib - HARAM_SET_MIN * MIN_MS;
+
+        return { fajr, sunrise, dhuhr, asr, maghrib, isha, tahajjudStart, sehriEnd,
+                 ishraqStart, chastStart, chastEnd, zawalStart, setStart };
+      }
+
+      // এখন কোন অতিরিক্ত সময় চলছে (তাহাজ্জুদ/ইশরাক/চাস্ত/হারাম) এবং শেষ হতে কত বাকি
+      function extraStatus(now, X) {
+        const wins = [
+          { key: 'tah',   s: X.tahajjudStart, e: X.sehriEnd,   say: 'এখন সেহরি ও তাহাজ্জুদের সময় চলছে।', tail: 'শেষ হতে বাকি' },
+          { key: 'hr',    s: X.sunrise,       e: X.ishraqStart, say: 'এখন সূর্যোদয়ের হারাম সময়, নামাজ পড়া নিষেধ।', tail: 'শেষ হতে বাকি', haram: true },
+          { key: 'ish',   s: X.ishraqStart,   e: X.chastStart, say: 'এখন ইশরাকের সময় চলছে।', tail: 'চাস্ত শুরু হতে বাকি' },
+          { key: 'chast', s: X.chastStart,    e: X.chastEnd,   say: 'এখন চাস্তের সময় চলছে।', tail: 'শেষ হতে বাকি' },
+          { key: 'hz',    s: X.zawalStart,    e: X.dhuhr,      say: 'এখন দুপুরের হারাম সময়, নামাজ পড়া নিষেধ।', tail: 'শেষ হতে বাকি', haram: true },
+          { key: 'hs',    s: X.setStart,      e: X.maghrib,    say: 'এখন সূর্যাস্তের আগের হারাম সময়, নামাজ পড়া নিষেধ।', tail: 'শেষ হতে বাকি', haram: true }
+        ];
+        for (const w of wins) {
+          if (now >= w.s && now < w.e) {
+            const sec = Math.max(0, Math.floor((w.e - now) / 1000));
+            const left = durationBn(sec, true);
+            const leftBn = durationBn(sec, false);
+            return {
+              key: w.key,
+              haram: !!w.haram,
+              speech: ` ${w.say} ${w.tail} ${left}।`,
+              text: `${w.say.replace('এখন ', 'এখন ')} ${w.tail} ${leftBn}`
+            };
+          }
+        }
+        return { key: null, haram: false, speech: '', text: '' };
+      }
+
+      function renderExtras(T, y, mo, d) {
+        const key = dayKey(y, mo, d) + ':' + Object.keys(T).length;
+        if (renderedExtras === key) return;
+        renderedExtras = key;
+
+        const X = extraTimes(T, y, mo, d);
+        const tm = (ms) => { const q = dhaka(ms); return fmt12(q.h, q.mi); };
+
+        const rows = [
+          ['সেহরি ও তাহাজ্জুদ শুরু', tm(X.tahajjudStart), '', 'tah'],
+          ['সেহরি ও তাহাজ্জুদ শেষ', tm(X.sehriEnd), '', ''],
+          ['ফজর শুরু', tm(X.fajr), '', ''],
+          ['সূর্যোদয় শুরু', tm(X.sunrise), '', ''],
+          ['হারাম সময় (সূর্যোদয়)', `${tm(X.sunrise)} – ${tm(X.ishraqStart)}`, 'haram', 'hr'],
+          ['ইশরাক শুরু', tm(X.ishraqStart), '', 'ish'],
+          ['চাস্ত শুরু', tm(X.chastStart), '', 'chast'],
+          ['চাস্ত শেষ', tm(X.chastEnd), '', ''],
+          ['হারাম সময় (দুপুর)', `${tm(X.zawalStart)} – ${tm(X.dhuhr)}`, 'haram', 'hz'],
+          ['জোহর শুরু', tm(X.dhuhr), '', ''],
+          ['আসর শুরু', tm(X.asr), '', ''],
+          ['হারাম সময় (সূর্যাস্তের আগে)', `${tm(X.setStart)} – ${tm(X.maghrib)}`, 'haram', 'hs'],
+          ['সূর্যাস্ত', tm(X.maghrib), '', ''],
+          ['ইফতার ও মাগরিব শুরু', tm(X.maghrib), '', ''],
+          ['মাগরিবের ওয়াক্ত শেষ', tm(X.isha), '', ''],
+          ['এশা শুরু', tm(X.isha), '', '']
+        ];
+
+        const list = $('extraList');
+        list.innerHTML = '';
+        rows.forEach(([label, val, cls, k]) => {
+          const row = document.createElement('div');
+          row.className = 'prayer-row' + (cls ? ' ' + cls : '');
+          if (k) row.dataset.k = k;
+          row.innerHTML = `<span>${label}</span><span>${val}</span>`;
+          list.appendChild(row);
+        });
+        lastExtraKey = '__redraw__';
+      }
+
+      // এখন চলা অতিরিক্ত সময়টা কার্ডে হাইলাইট ও উপরে লেখা (প্রতি সেকেন্ডে হালকা আপডেট)
+      function updateExtraStatus(st) {
+        const box = $('extraStatus');
+        const txt = st.text;
+        if (box.textContent !== txt) box.textContent = txt;
+        box.hidden = !txt;
+        box.classList.toggle('haram', st.haram);
+        if (lastExtraKey !== st.key) {
+          lastExtraKey = st.key;
+          document.querySelectorAll('#extraList .prayer-row').forEach((r) => {
+            r.classList.toggle('active', !!st.key && r.dataset.k === st.key);
+          });
+        }
+      }
+
       // ---------- রমজান: সেহরি ও ইফতার ----------
       function ramadanState(now, p) {
         const ramToday = isRamadan(p.y, p.mo, p.d);
@@ -909,6 +1062,12 @@
         speechText += ram.speech;
 
         renderSchedule(info.active, info.T, dayKey(p.y, p.mo, p.d), ram.ramToday);
+        renderExtras(info.T, p.y, p.mo, p.d);
+
+        // তাহাজ্জুদ/ইশরাক/চাস্ত/হারাম সময়ের অবস্থা: স্ক্রিনে ও কণ্ঠে
+        const est = extraStatus(now, extraTimes(info.T, p.y, p.mo, p.d));
+        updateExtraStatus(est);
+        speechText += est.speech;
       }
 
       let speakId = 0;
