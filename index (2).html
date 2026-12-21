@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>নামাজের সময়সূচি - মাদারগঞ্জ, জামালপুর</title>
+  <meta name="theme-color" content="#0d1526">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #16223a;
+      --primary: #2d70b3;
+      --primary-hover: #3680cb;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #7da6e3;
+      --badge-bg: #1e2d4a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px 16px 32px;
+      text-align: center;
+    }
+
+    .speak-btn {
+      width: 256px;
+      height: 256px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: none;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(45, 112, 179, 0.35);
+      transition: transform 0.15s ease, background 0.2s ease;
+      margin: 12px 0 24px;
+      padding: 20px;
+    }
+
+    .speak-btn:active {
+      transform: scale(0.95);
+      background: var(--primary-hover);
+    }
+
+    .icon {
+      font-size: 54px;
+      margin-bottom: 10px;
+      line-height: 1;
+    }
+
+    .btn-text {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    /* বলার সময় ৪টা দাণ্ড উঠানামা করবে */
+    .bars {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      height: 64px;
+      margin-bottom: 10px;
+    }
+
+    .bars span {
+      display: block;
+      width: 10px;
+      height: 64px;
+      border-radius: 6px;
+      background: #ffffff;
+      transform-origin: center;
+      transform: scaleY(0.25);
+      animation: bounce 0.9s ease-in-out infinite;
+    }
+
+    .bars span:nth-child(1) { animation-delay: 0s; }
+    .bars span:nth-child(2) { animation-delay: 0.18s; }
+    .bars span:nth-child(3) { animation-delay: 0.36s; }
+    .bars span:nth-child(4) { animation-delay: 0.54s; }
+
+    @keyframes bounce {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+
+    .speak-btn.speaking .icon { display: none; }
+    .speak-btn.speaking .bars { display: flex; }
+    .speak-btn.speaking { background: var(--primary-hover); }
+
+    .clock-big {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .date-line {
+      font-size: 17px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .clock-sub {
+      font-size: 16px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .sync-note {
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--badge-bg);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+      max-width: 400px;
+    }
+
+    .sync-note.online { color: #86efac; }
+    .sync-note.offline { color: #fcd34d; }
+
+    .status-card, .schedule-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: left;
+      margin-bottom: 18px;
+    }
+
+    .status-card {
+      border-left: 5px solid #93b4ec;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--badge-bg);
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .status-msg {
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 16px;
+      color: #ffffff;
+    }
+
+    .countdown-label {
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .countdown-time {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+    }
+
+    .schedule-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .prayer-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 10px;
+      font-size: 17px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .prayer-row:last-child {
+      border-bottom: none;
+    }
+
+    .prayer-row.active {
+      background: rgba(45, 112, 179, 0.3);
+      border-radius: 10px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <button class="speak-btn" id="speakBtn" aria-label="নামাজের সময় জানতে চাপো">
+    <div class="icon">📢</div>
+    <div class="bars" id="bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="btn-text">নামাজের সময়<br>জানতে চাপো</div>
+  </button>
+
+  <div class="clock-big" id="clockBig">সকাল ০:০০:০০</div>
+  <div class="date-line" id="dateLine"></div>
+  <div class="clock-sub" id="clockSub">সময় লোড হচ্ছে...</div>
+  <div class="sync-note" id="syncNote">সময় যাচাই করা হচ্ছে...</div>
+
+  <div class="status-card">
+    <div class="badge" id="badge">লোড হচ্ছে...</div>
+    <div class="status-msg" id="statusMsg">নামাজের সময়সূচি যাচাই করা হচ্ছে...</div>
+    <div class="countdown-label" id="countdownLabel">পরবর্তী ওয়াক্ত শুরু হতে বাকি</div>
+    <div class="countdown-time" id="countdownTime">০০:০০:০০</div>
+  </div>
+
+  <div class="schedule-card">
+    <div class="schedule-header">
+      <span>আজকের সময়সূচি</span>
+      <span id="locLabel">মাদারগঞ্জ, জামালপুর</span>
+    </div>
+    <div id="scheduleList"></div>
+  </div>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+
+      // ---------- স্থির তথ্য ----------
+      const PLACE = {
+        lat: 24.8880,
+        lng: 89.7540,
+        name: "মাদারগঞ্জ, জামালপুর"
+      };
+
+      // বাংলাদেশ সবসময় UTC+6 (ডে-লাইট সেভিং নেই)। ফোনের টাইমজোন যা-ই হোক, এটাই ব্যবহার হবে।
+      const TZ_NAME = 'Asia/Dhaka';
+      const TZ_OFFSET_MS = 6 * 60 * 60 * 1000;
+      const MONTHS_AHEAD = 6;          // কতো মাসের সময়সূচি জমা রাখা হবে
+      const RESYNC_MS = 10 * 60 * 1000; // অনলাইনে থাকলে প্রতি ১০ মিনিটে ঘড়ি মেলানো
+
+      const DEFAULT_TIMINGS = {
+        Fajr: "05:13",
+        Sunrise: "06:33",
+        Dhuhr: "11:59",
+        Asr: "15:40",
+        Maghrib: "17:16",
+        Isha: "18:36"
+      };
+
+      const KEYS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
+      const NAMES = {
+        Fajr: "ফজর",
+        Sunrise: "সূর্যোদয়",
+        Dhuhr: "জোহর",
+        Asr: "আসর",
+        Maghrib: "মাগরিব",
+        Isha: "এশা"
+      };
+
+      const NAMES_GEN = {
+        Fajr: "ফজরের",
+        Sunrise: "সূর্যোদয়ের",
+        Dhuhr: "জোহরের",
+        Asr: "আসরের",
+        Maghrib: "মাগরিবের",
+        Isha: "এশার"
+      };
+
+      const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+      const MONTHS_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+
+      const BN = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      const toBn = (s) => String(s).replace(/\d/g, (d) => BN[d]);
+      const pad = (n) => (n < 10 ? '0' + n : '' + n);
+
+      // ---------- লোকাল স্টোরেজ ----------
+      const LS = {
+        calendar: 'namaz:calendar_jamalpur_v2',
+        calSync: 'namaz:calendar_synced_at',
+        offset: 'namaz:clock_offset_ms',
+        clockSync: 'namaz:clock_synced_at'
+      };
+
+      function sGet(k, f) {
+        try {
+          const v = localStorage.getItem(k);
+          return v ? JSON.parse(v) : f;
+        } catch (e) {
+          return f;
+        }
+      }
+
+      function sSet(k, v) {
+        try {
+          localStorage.setItem(k, JSON.stringify(v));
+        } catch (e) {}
+      }
+
+      let calendar = sGet(LS.calendar, {});            // { 'YYYY-MM-DD': {Fajr:'05:13', ...} }
+      let calSyncedAt = Number(sGet(LS.calSync, 0)) || 0;
+      let offsetMs = Number(sGet(LS.offset, 0)) || 0;   // ইন্টারনেট সময় − ফোনের সময়
+      let clockSyncedAt = Number(sGet(LS.clockSync, 0)) || 0;
+      let clockSyncedThisSession = false;
+      let speechText = '';
+      let lastActiveKey = null;
+      let renderedDay = '';
+      let renderedActive = '__none__';
+
+      // ---------- সময়: ঘড়ি + ঢাকা টাইমজোন ----------
+      // সঠিক "এখন" = ফোনের ঘড়ি + সর্বশেষ ইন্টারনেট থেকে জানা পার্থক্য
+      const nowMs = () => Date.now() + offsetMs;
+
+      // এক মুহূর্তকে ঢাকার তারিখ/সময়ে ভাঙা (UTC গেটার দিয়ে, তাই ডিভাইস টাইমজোন কোনো প্রভাব ফেলে না)
+      function dhaka(ms) {
+        const d = new Date(ms + TZ_OFFSET_MS);
+        return {
+          y: d.getUTCFullYear(),
+          mo: d.getUTCMonth(),
+          d: d.getUTCDate(),
+          h: d.getUTCHours(),
+          mi: d.getUTCMinutes(),
+          s: d.getUTCSeconds(),
+          wd: d.getUTCDay()
+        };
+      }
+
+      const dayKey = (y, mo, d) => `${y}-${pad(mo + 1)}-${pad(d)}`;
+
+      // ঢাকার ঘড়িতে y-mo-d তারিখের "HH:MM" সময়ের আসল (UTC) মিলিসেকেন্ড
+      function atDhaka(y, mo, d, hhmm) {
+        const [h, m] = String(hhmm || '').split(' ')[0].split(':').map(Number);
+        return Date.UTC(y, mo, d, h || 0, m || 0, 0, 0) - TZ_OFFSET_MS;
+      }
+
+      function addDays(y, mo, d, n) {
+        const t = new Date(Date.UTC(y, mo, d + n));
+        return { y: t.getUTCFullYear(), mo: t.getUTCMonth(), d: t.getUTCDate() };
+      }
+
+      // ---------- ওয়াক্তের সময় ----------
+      function timingsFor(y, mo, d) {
+        const key = dayKey(y, mo, d);
+        if (calendar[key]) return calendar[key];
+
+        // সেভ করা তালিকায় ওই দিন না থাকলে সবচেয়ে কাছের দিনের সময় (পার্থক্য খুব সামান্য)
+        const target = Date.UTC(y, mo, d);
+        let best = null;
+        let bestDiff = Infinity;
+        Object.keys(calendar).forEach((k) => {
+          const [yy, mm, dd] = k.split('-').map(Number);
+          const diff = Math.abs(Date.UTC(yy, mm - 1, dd) - target);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            best = calendar[k];
+          }
+        });
+        return best || DEFAULT_TIMINGS;
+      }
+
+      function hasTimingsFor(y, mo, d) {
+        return !!calendar[dayKey(y, mo, d)];
+      }
+
+      // ---------- বাংলা বলা/লেখার সহায়ক ----------
+      function periodBn(h) {
+        if (h >= 4 && h < 6) return "ভোর";
+        if (h >= 6 && h < 12) return "সকাল";
+        if (h >= 12 && h < 15) return "দুপুর";
+        if (h >= 15 && h < 18) return "বিকেল";
+        if (h >= 18 && h < 20) return "সন্ধ্যা";
+        return "রাত";
+      }
+
+      function fmt12(h, m) {
+        return `${periodBn(h)} ${toBn(h % 12 || 12)}:${toBn(pad(m))}`;
+      }
+
+      // "০ ঘণ্টা" কখনো বলা হবে না: শুধু মিনিট থাকলে মিনিট, ঘণ্টা থাকলে ঘণ্টা (আর মিনিট থাকলে মিনিটও)
+      function durationBn(totalSec, forSpeech) {
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const n = (x) => (forSpeech ? String(x) : toBn(x));
+        const parts = [];
+        if (h > 0) parts.push(`${n(h)} ঘণ্টা`);
+        if (m > 0) parts.push(`${n(m)} মিনিট`);
+        if (!parts.length) return 'এক মিনিটেরও কম';
+        return parts.join(' ');
+      }
+
+      // "বিকেল ৩টা ২৫ মিনিট" / ঠিক ঘণ্টায় "বিকেল ৩টা বাজে"
+      function clockBn(h24, m, forSpeech) {
+        const n = (x) => (forSpeech ? String(x) : toBn(x));
+        const h12 = h24 % 12 || 12;
+        return m === 0
+          ? `${periodBn(h24)} ${n(h12)}টা বাজে`
+          : `${periodBn(h24)} ${n(h12)}টা ${n(m)} মিনিট`;
+      }
+
+      // ---------- ইন্টারনেট: ঘড়ি মেলানো ----------
+      // একাধিক উৎস চেষ্টা করা হয়; প্রথম যেটা কাজ করে সেটাই ব্যবহার হয়
+      const CLOCK_SOURCES = [
+        async () => {
+          const r = await fetch(`https://api.aladhan.com/v1/currentTimestamp?zone=${TZ_NAME}`, { cache: 'no-store' });
+          const j = await r.json();
+          const v = Number(j && j.data);
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v * 1000 + 500; // সেকেন্ডে কাটা, তাই গড়ে আধা সেকেন্ড যোগ
+        },
+        async () => {
+          const r = await fetch(`https://worldtimeapi.org/api/timezone/${TZ_NAME}`, { cache: 'no-store' });
+          const j = await r.json();
+          const v = Number(j && j.unixtime);
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v * 1000 + 500;
+        }
+      ];
+
+      async function syncClock() {
+        if (!navigator.onLine) return false;
+        for (const src of CLOCK_SOURCES) {
+          try {
+            const t0 = Date.now();
+            const serverMs = await src();
+            const t1 = Date.now();
+            // নেটওয়ার্ক দেরির অর্ধেক ধরে হিসাব
+            offsetMs = serverMs + (t1 - t0) / 2 - t1;
+            clockSyncedAt = serverMs;
+            clockSyncedThisSession = true;
+            sSet(LS.offset, offsetMs);
+            sSet(LS.clockSync, clockSyncedAt);
+            updateSyncNote();
+            return true;
+          } catch (e) {}
+        }
+        return false;
+      }
+
+      // ---------- ইন্টারনেট: ৬ মাসের সময়সূচি ----------
+      const cleanT = (s) => String(s || '').split(' ')[0];
+
+      async function fetchMonth(y, m) {
+        const url = `https://api.aladhan.com/v1/calendar?latitude=${PLACE.lat}&longitude=${PLACE.lng}` +
+          `&method=1&school=1&month=${m}&year=${y}&timezonestring=${TZ_NAME}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        const j = await res.json();
+        if (!j || !Array.isArray(j.data)) throw new Error('bad calendar');
+        const out = {};
+        j.data.forEach((item) => {
+          const [dd, mm, yy] = item.date.gregorian.date.split('-');
+          const t = item.timings;
+          out[`${yy}-${mm}-${dd}`] = {
+            Fajr: cleanT(t.Fajr),
+            Sunrise: cleanT(t.Sunrise),
+            Dhuhr: cleanT(t.Dhuhr),
+            Asr: cleanT(t.Asr),
+            Maghrib: cleanT(t.Maghrib),
+            Isha: cleanT(t.Isha)
+          };
+        });
+        return out;
+      }
+
+      function daysCoveredAhead(p) {
+        let n = 0;
+        for (let i = 0; i < 400; i++) {
+          const a = addDays(p.y, p.mo, p.d, i);
+          if (!hasTimingsFor(a.y, a.mo, a.d)) break;
+          n++;
+        }
+        return n;
+      }
+
+      let calBusy = false;
+      async function syncCalendar(force) {
+        if (!navigator.onLine || calBusy) return;
+        const p = dhaka(nowMs());
+
+        // দরকার হলে তবেই আনবে: জোর করে বললে, ১ দিনের বেশি পুরোনো হলে, বা ৬০ দিনের কম বাকি থাকলে
+        const stale = nowMs() - calSyncedAt > 24 * 3600 * 1000;
+        const shortCover = daysCoveredAhead(p) < 60;
+        if (!force && !stale && !shortCover) return;
+
+        calBusy = true;
+        try {
+          const jobs = [];
+          for (let i = 0; i < MONTHS_AHEAD; i++) {
+            const t = new Date(Date.UTC(p.y, p.mo + i, 1));
+            jobs.push(fetchMonth(t.getUTCFullYear(), t.getUTCMonth() + 1));
+          }
+          const results = await Promise.allSettled(jobs);
+          const merged = Object.assign({}, calendar);
+          let ok = 0;
+          results.forEach((r) => {
+            if (r.status === 'fulfilled') {
+              Object.assign(merged, r.value);
+              ok++;
+            }
+          });
+
+          if (ok > 0) {
+            // ৩০ দিনের আগের পুরোনো তারিখ ফেলে দেওয়া (জায়গা বাঁচাতে)
+            const cutoff = Date.UTC(p.y, p.mo, p.d - 30);
+            Object.keys(merged).forEach((k) => {
+              const [yy, mm, dd] = k.split('-').map(Number);
+              if (Date.UTC(yy, mm - 1, dd) < cutoff) delete merged[k];
+            });
+            calendar = merged;
+            calSyncedAt = nowMs();
+            sSet(LS.calendar, calendar);
+            sSet(LS.calSync, calSyncedAt);
+            renderedDay = ''; // নতুন সময় দিয়ে আবার আঁকতে
+          }
+        } catch (e) {
+          // নেট দুর্বল হলে সেভ করা তালিকাই চলবে
+        } finally {
+          calBusy = false;
+        }
+      }
+
+      async function syncAll(force) {
+        if (!navigator.onLine) {
+          updateSyncNote();
+          return;
+        }
+        await syncClock();      // আগে ঘড়ি, কারণ তারিখ/মাস এর ওপর নির্ভর করে
+        await syncCalendar(force);
+        updateSyncNote();
+      }
+
+      // ---------- অবস্থা দেখানো ----------
+      function updateSyncNote() {
+        const el = $('syncNote');
+        if (navigator.onLine && clockSyncedThisSession) {
+          el.className = 'sync-note online';
+          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)';
+        } else if (clockSyncedAt > 0) {
+          const p = dhaka(clockSyncedAt);
+          el.className = 'sync-note offline';
+          el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে`;
+        } else {
+          el.className = 'sync-note offline';
+          el.textContent = '📴 অফলাইন — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে';
+        }
+      }
+
+      // ---------- ওয়াক্ত হিসাব ----------
+      function getInfo(now) {
+        const p = dhaka(now);
+        const T = timingsFor(p.y, p.mo, p.d);
+        const nx = addDays(p.y, p.mo, p.d, 1);
+        const T2 = timingsFor(nx.y, nx.mo, nx.d);
+
+        const fajr = atDhaka(p.y, p.mo, p.d, T.Fajr);
+        const sunrise = atDhaka(p.y, p.mo, p.d, T.Sunrise);
+        const dhuhr = atDhaka(p.y, p.mo, p.d, T.Dhuhr);
+        const asr = atDhaka(p.y, p.mo, p.d, T.Asr);
+        const maghrib = atDhaka(p.y, p.mo, p.d, T.Maghrib);
+        const isha = atDhaka(p.y, p.mo, p.d, T.Isha);
+        const nextFajr = atDhaka(nx.y, nx.mo, nx.d, T2.Fajr);
+
+        if (now >= fajr && now < sunrise) {
+          return { active: 'Fajr', next: 'Dhuhr', nextTime: dhuhr, endTime: sunrise, farz: true, T };
+        }
+        if (now >= sunrise && now < dhuhr) {
+          return { active: null, next: 'Dhuhr', nextTime: dhuhr, endTime: null, farz: false, T };
+        }
+        if (now >= dhuhr && now < asr) {
+          return { active: 'Dhuhr', next: 'Asr', nextTime: asr, endTime: asr, farz: true, T };
+        }
+        if (now >= asr && now < maghrib) {
+          return { active: 'Asr', next: 'Maghrib', nextTime: maghrib, endTime: maghrib, farz: true, T };
+        }
+        if (now >= maghrib && now < isha) {
+          return { active: 'Maghrib', next: 'Isha', nextTime: isha, endTime: isha, farz: true, T };
+        }
+        if (now >= isha) {
+          return { active: 'Isha', next: 'Fajr', nextTime: nextFajr, endTime: nextFajr, farz: true, T };
+        }
+        // মাঝরাত থেকে ফজরের আগ পর্যন্ত: গত রাতের এশার ওয়াক্তই চলছে
+        return { active: 'Isha', next: 'Fajr', nextTime: fajr, endTime: fajr, farz: true, T };
+      }
+
+      function renderSchedule(active, T, dkey) {
+        if (renderedDay === dkey && renderedActive === active) return;
+        renderedDay = dkey;
+        renderedActive = active;
+
+        const list = $('scheduleList');
+        list.innerHTML = '';
+        KEYS.forEach((k) => {
+          if (!T[k]) return;
+          const [h, m] = T[k].split(':').map(Number);
+          const row = document.createElement('div');
+          row.className = 'prayer-row' + (active === k ? ' active' : '');
+          row.innerHTML = `<span>${NAMES[k]}</span><span>${fmt12(h, m)}</span>`;
+          list.appendChild(row);
+        });
+        $('locLabel').textContent = PLACE.name;
+      }
+
+      function tick() {
+        const now = nowMs();
+        const p = dhaka(now);
+
+        $('clockBig').textContent = `${periodBn(p.h)} ${toBn(p.h % 12 || 12)}:${toBn(pad(p.mi))}:${toBn(pad(p.s))}`;
+        $('dateLine').textContent = `${WEEKDAYS[p.wd]}, ${toBn(p.d)} ${MONTHS_BN[p.mo]} ${toBn(p.y)}`;
+        $('clockSub').textContent = `এখন সময় ${clockBn(p.h, p.mi, false)}`;
+
+        const info = getInfo(now);
+        lastActiveKey = info.active;
+
+        const target = info.farz ? info.endTime : info.nextTime;
+        const diff = Math.max(0, Math.floor((target - now) / 1000));
+        const dh = Math.floor(diff / 3600);
+        const dm = Math.floor((diff % 3600) / 60);
+        const ds = diff % 60;
+
+        const nextName = NAMES[info.next];
+        const nowSpeech = clockBn(p.h, p.mi, true);
+        const left = durationBn(diff, true);
+        const leftText = left === 'এক মিনিটেরও কম' ? left : `${left}`;
+
+        if (info.farz) {
+          const aName = NAMES[info.active];
+          $('badge').textContent = `এখন ${aName} ওয়াক্ত`;
+          $('statusMsg').textContent = `এখন ${aName} নামাজের ওয়াক্ত চলছে। পরের নামাজ ${nextName}।`;
+          $('countdownLabel').textContent = `${aName} ওয়াক্ত শেষ হতে বাকি`;
+          speechText = `${PLACE.name}। এখন সময় ${nowSpeech}। এখন ${aName} নামাজের ওয়াক্ত চলছে। ওয়াক্ত শেষ হতে বাকি ${leftText}।`;
+        } else {
+          $('badge').textContent = `এখন ফরজ নামাজের ওয়াক্ত নেই`;
+          $('statusMsg').textContent = `এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}।`;
+          $('countdownLabel').textContent = `${NAMES_GEN[info.next]} ওয়াক্ত শুরু হতে বাকি`;
+          speechText = `${PLACE.name}। এখন সময় ${nowSpeech}। এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}, শুরু হতে বাকি ${leftText}।`;
+        }
+
+        $('countdownTime').textContent = `${toBn(pad(dh))}:${toBn(pad(dm))}:${toBn(pad(ds))}`;
+        renderSchedule(info.active, info.T, dayKey(p.y, p.mo, p.d));
+      }
+
+      let speakId = 0;
+      let speakWatch = null;
+
+      function setSpeaking(on) {
+        $('speakBtn').classList.toggle('speaking', on);
+        if (!on && speakWatch) {
+          clearInterval(speakWatch);
+          speakWatch = null;
+        }
+      }
+
+      function speak() {
+        try {
+          if (!('speechSynthesis' in window)) return;
+          tick(); // ক্লিকের মুহূর্তের সময় দিয়ে টেক্সট নতুন করে বানানো
+          window.speechSynthesis.cancel();
+
+          const id = ++speakId; // পুরোনো বলা থামলে নতুনটার অ্যানিমেশন যেন বন্ধ না হয়
+          const done = () => { if (id === speakId) setSpeaking(false); };
+
+          const u = new SpeechSynthesisUtterance(speechText);
+          u.lang = 'bn-BD';
+          u.rate = 0.95;
+          const v = window.speechSynthesis.getVoices().find((x) => x.lang.includes('bn'));
+          if (v) u.voice = v;
+          u.onend = done;
+          u.onerror = done;
+
+          setSpeaking(true); // চাপ দেওয়ামাত্র ৪টা দাণ্ড উঠানামা শুরু
+          window.speechSynthesis.speak(u);
+
+          // কিছু ফোনে onend আসে না, তাই বলা শেষ হলো কিনা নিজেও দেখে নেওয়া
+          const startedAt = Date.now();
+          speakWatch = setInterval(() => {
+            const s = window.speechSynthesis;
+            if (id !== speakId) return;
+            if (!s.speaking && !s.pending && Date.now() - startedAt > 1500) done();
+            if (Date.now() - startedAt > 60000) done();
+          }, 500);
+        } catch (e) {
+          setSpeaking(false);
+        }
+      }
+
+      $('speakBtn').addEventListener('click', speak);
+
+      window.addEventListener('online', () => syncAll(true));
+      window.addEventListener('offline', updateSyncNote);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') syncAll(false);
+      });
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('service-worker.js').catch(() => {});
+      }
+
+      updateSyncNote();
+      tick();
+      setInterval(tick, 1000);
+      setInterval(() => syncAll(false), RESYNC_MS);
+      syncAll(false);
+    })();
+  </script>
+</body>
+</html>
