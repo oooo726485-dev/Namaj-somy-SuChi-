@@ -442,6 +442,8 @@
       let clockSyncedAt = Number(sGet(LS.clockSync, 0)) || 0;
       let clockSyncedThisSession = false;
       let clockTried = false;
+      let clockResp = 0;   // কতটা উৎস সাড়া দিয়েছে
+      let clockTotal = 0;  // মোট কতটা উৎসে চেষ্টা হয়েছে
       let speechText = '';
       let lastActiveKey = null;
       let renderedDay = '';
@@ -596,7 +598,7 @@
       // সব উৎস একসাথে ডাকা হয়। যেগুলো একে অপরের সাথে মেলে (৯০ সেকেন্ডের মধ্যে) শুধু সেগুলোর সময় ধরা হয়,
       // যাতে কোনো একটা সাইটের পুরোনো (ক্যাশ হওয়া) উত্তর অ্যাপের সময় নষ্ট করতে না পারে।
       async function syncClock() {
-        if (!navigator.onLine) return false;
+        // navigator.onLine-এর ওপর ভরসা করা হয় না (কিছু ফোনে ভুল বলে); সরাসরি চেষ্টা করে দেখা হয়
         const withTimeout = (p, ms) => Promise.race([
           p,
           new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
@@ -615,6 +617,8 @@
         clockTried = true;
 
         const ok = results.filter(Boolean);
+        clockResp = ok.length;
+        clockTotal = results.length;
         let best = [];
         for (const a of ok) {
           const grp = ok.filter((b) => Math.abs(b.off - a.off) <= 90000);
@@ -681,7 +685,7 @@
 
       let calBusy = false;
       async function syncCalendar(force) {
-        if (!navigator.onLine || calBusy) return;
+        if (calBusy) return;
         const p = dhaka(nowMs());
 
         // দরকার হলে তবেই আনবে: জোর করে বললে, ১ দিনের বেশি পুরোনো হলে, বা ৬০ দিনের কম বাকি থাকলে
@@ -727,10 +731,6 @@
       }
 
       async function syncAll(force) {
-        if (!navigator.onLine) {
-          updateSyncNote();
-          return;
-        }
         await syncClock();      // আগে ঘড়ি, কারণ তারিখ/মাস এর ওপর নির্ভর করে
         await syncCalendar(force);
         updateSyncNote();
@@ -747,7 +747,8 @@
       function updateSyncNote() {
         const el = $('syncNote');
         const ver = ` · সংস্করণ ${toBn(APP_VER)}`;
-        if (navigator.onLine && clockSyncedThisSession) {
+        const cnt = ` (${toBn(clockResp)}/${toBn(clockTotal)} উৎস সাড়া দিয়েছে)`;
+        if (clockSyncedThisSession) {
           el.className = 'sync-note online';
           let upd = '';
           if (calSyncedAt > 0) {
@@ -761,16 +762,19 @@
             fix = ` · ফোনের ঘড়ি ${toBn(driftMin)} মিনিট ${offsetMs > 0 ? 'পিছিয়ে' : 'এগিয়ে'} ছিল, ঠিক করা হয়েছে`;
           }
           el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + fix + upd + ver;
-        } else if (navigator.onLine && clockTried) {
+        } else if (!clockTried) {
+          el.className = 'sync-note';
+          el.textContent = '⏳ ইন্টারনেট থেকে সময় মেলানো হচ্ছে...' + ver;
+        } else if (clockResp > 0) {
           el.className = 'sync-note offline';
-          el.textContent = '⚠️ ইন্টারনেট সময় মেলানো যায়নি — ফোনের ঘড়ি অনুযায়ী চলছে' + tzWarn() + ver;
+          el.textContent = '⚠️ সময়ের উৎসগুলোর উত্তর মেলেনি, তাই ফোনের ঘড়ি অনুযায়ী চলছে' + cnt + tzWarn() + ver;
         } else if (clockSyncedAt > 0) {
           const p = dhaka(clockSyncedAt);
           el.className = 'sync-note offline';
           el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে` + tzWarn() + ver;
         } else {
           el.className = 'sync-note offline';
-          el.textContent = '📴 অফলাইন — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে' + tzWarn() + ver;
+          el.textContent = '📴 ইন্টারনেট থেকে সময় পাওয়া যায়নি — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে' + cnt + tzWarn() + ver;
         }
       }
 
