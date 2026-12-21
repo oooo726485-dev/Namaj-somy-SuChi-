@@ -123,12 +123,6 @@
       margin-bottom: 4px;
     }
 
-    .clock-sub {
-      font-size: 16px;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
     .sync-note {
       font-size: 13px;
       color: var(--muted);
@@ -288,7 +282,6 @@
 
   <div class="clock-big" id="clockBig">সকাল ০:০০:০০</div>
   <div class="date-line" id="dateLine"></div>
-  <div class="clock-sub" id="clockSub">সময় লোড হচ্ছে...</div>
   <div class="sync-note" id="syncNote">সময় যাচাই করা হচ্ছে...</div>
   <button class="install-btn" id="installBtn" type="button" hidden>📲 হোম স্ক্রিনে যোগ করুন</button>
 
@@ -523,6 +516,22 @@
       // ---------- ইন্টারনেট: ঘড়ি মেলানো ----------
       // একাধিক উৎস চেষ্টা করা হয়; প্রথম যেটা কাজ করে সেটাই ব্যবহার হয়
       const CLOCK_SOURCES = [
+        // ঢাকা সময় সরাসরি (timeapi.io)
+        async () => {
+          const r = await fetch(`https://timeapi.io/api/time/current/zone?timeZone=${TZ_NAME}`, { cache: 'no-store' });
+          const j = await r.json();
+          const str = String((j && j.dateTime) || '').replace(/(\.\d{3})\d*$/, '$1');
+          const v = Date.parse(str + '+06:00');
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v;
+        },
+        // GitHub সার্ভারের Date হেডার (সবসময় টাটকা, ক্যাশ হয় না)
+        async () => {
+          const r = await fetch('https://api.github.com/zen', { cache: 'no-store' });
+          const v = Date.parse(r.headers.get('date') || '');
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v + 500;
+        },
         async () => {
           const r = await fetch(`https://api.aladhan.com/v1/currentTimestamp?zone=${TZ_NAME}`, { cache: 'no-store' });
           const j = await r.json();
@@ -653,6 +662,13 @@
       }
 
       // ---------- অবস্থা দেখানো ----------
+      // ফোনের টাইমজোন বাংলাদেশ (UTC+6) না হলে ইন্টারনেট ছাড়া সময় ভুল হতে পারে, তাই সতর্কতা
+      function tzWarn() {
+        return new Date().getTimezoneOffset() === -360
+          ? ''
+          : ' · ⚠️ ফোনের টাইমজোন বাংলাদেশ (UTC+6) নয়, সময় ভুল হতে পারে';
+      }
+
       function updateSyncNote() {
         const el = $('syncNote');
         if (navigator.onLine && clockSyncedThisSession) {
@@ -662,14 +678,20 @@
             const q = dhaka(calSyncedAt);
             upd = ` · সময়সূচি আপডেট: ${toBn(q.d)} ${MONTHS_BN[q.mo]}`;
           }
-          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + upd;
+          // ফোনের ঘড়ি ১ মিনিটের বেশি ভুল থাকলে কতটা ঠিক করা হলো তা জানানো
+          let fix = '';
+          const driftMin = Math.round(Math.abs(offsetMs) / 60000);
+          if (driftMin >= 1) {
+            fix = ` · ফোনের ঘড়ি ${toBn(driftMin)} মিনিট ${offsetMs > 0 ? 'পিছিয়ে' : 'এগিয়ে'} ছিল, ঠিক করা হয়েছে`;
+          }
+          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + fix + upd;
         } else if (clockSyncedAt > 0) {
           const p = dhaka(clockSyncedAt);
           el.className = 'sync-note offline';
-          el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে`;
+          el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে` + tzWarn();
         } else {
           el.className = 'sync-note offline';
-          el.textContent = '📴 অফলাইন — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে';
+          el.textContent = '📴 অফলাইন — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে' + tzWarn();
         }
       }
 
@@ -817,7 +839,6 @@
 
         $('clockBig').textContent = `${periodBn(p.h)} ${toBn(p.h % 12 || 12)}:${toBn(pad(p.mi))}:${toBn(pad(p.s))}`;
         $('dateLine').textContent = `${WEEKDAYS[p.wd]}, ${toBn(p.d)} ${MONTHS_BN[p.mo]} ${toBn(p.y)}`;
-        $('clockSub').textContent = `এখন সময় ${clockBn(p.h, p.mi, false)}`;
 
         const info = getInfo(now);
         lastActiveKey = info.active;
