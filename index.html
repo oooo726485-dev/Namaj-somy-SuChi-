@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>নামাজের সময়সূচি - মাদারগঞ্জ, জামালপুর</title>
+  <meta name="theme-color" content="#0d1526">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #16223a;
+      --primary: #2d70b3;
+      --primary-hover: #3680cb;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #7da6e3;
+      --badge-bg: #1e2d4a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px 16px 32px;
+      text-align: center;
+    }
+
+    .speak-btn {
+      width: 256px;
+      height: 256px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: none;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(45, 112, 179, 0.35);
+      transition: transform 0.15s ease, background 0.2s ease;
+      margin: 12px 0 24px;
+      padding: 20px;
+    }
+
+    .speak-btn:active {
+      transform: scale(0.95);
+      background: var(--primary-hover);
+    }
+
+    .icon {
+      font-size: 54px;
+      margin-bottom: 10px;
+      line-height: 1;
+    }
+
+    .btn-text {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    /* বলার সময় ৪টা দাণ্ড উঠানামা করবে */
+    .bars {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      height: 64px;
+      margin-bottom: 10px;
+    }
+
+    .bars span {
+      display: block;
+      width: 10px;
+      height: 64px;
+      border-radius: 6px;
+      background: #ffffff;
+      transform-origin: center;
+      transform: scaleY(0.25);
+      animation: bounce 0.9s ease-in-out infinite;
+    }
+
+    .bars span:nth-child(1) { animation-delay: 0s; }
+    .bars span:nth-child(2) { animation-delay: 0.18s; }
+    .bars span:nth-child(3) { animation-delay: 0.36s; }
+    .bars span:nth-child(4) { animation-delay: 0.54s; }
+
+    @keyframes bounce {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+
+    .speak-btn.speaking .icon { display: none; }
+    .speak-btn.speaking .bars { display: flex; }
+    .speak-btn.speaking { background: var(--primary-hover); }
+
+    .clock-big {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .date-line {
+      font-size: 17px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .sync-note {
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--badge-bg);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+      max-width: 400px;
+    }
+
+    .sync-note.online { color: #86efac; }
+    .sync-note.offline { color: #fcd34d; }
+
+    .status-card, .schedule-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: left;
+      margin-bottom: 18px;
+    }
+
+    .status-card {
+      border-left: 5px solid #93b4ec;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--badge-bg);
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .status-msg {
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 16px;
+      color: #ffffff;
+    }
+
+    .countdown-label {
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .countdown-time {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+    }
+
+    .schedule-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .prayer-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 10px;
+      font-size: 17px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .prayer-row:last-child {
+      border-bottom: none;
+    }
+
+    .prayer-row.active {
+      background: rgba(45, 112, 179, 0.3);
+      border-radius: 10px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .prayer-row.haram {
+      color: #fca5a5;
+    }
+
+    .extra-status {
+      margin: 4px 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(45, 112, 179, 0.25);
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .extra-status.haram {
+      background: rgba(220, 38, 38, 0.25);
+      color: #fecaca;
+    }
+
+    .prayer-row.haram span:first-child::before {
+      content: '🚫 ';
+    }
+
+    .prayer-row.sub span:first-child {
+      color: var(--muted);
+    }
+
+    [hidden] { display: none !important; }
+
+    .install-btn {
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      background: var(--badge-bg);
+      border: 1px solid rgba(125, 166, 227, 0.4);
+      border-radius: 999px;
+      padding: 9px 18px;
+      margin-bottom: 18px;
+      cursor: pointer;
+    }
+
+    .ramadan-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: left;
+      margin-bottom: 18px;
+      border-left: 5px solid #e0b252;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .ram-head {
+      font-size: 17px;
+      font-weight: 700;
+      color: #e0b252;
+      margin-bottom: 10px;
+    }
+
+    .ram-alert {
+      background: rgba(224, 178, 82, 0.18);
+      color: #ffe3a3;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.4;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .ram-count {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .ram-note {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <button class="speak-btn" id="speakBtn" aria-label="নামাজের সময় জানতে চাপো">
+    <div class="icon">📢</div>
+    <div class="bars" id="bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="btn-text">নামাজের সময়<br>জানতে চাপো</div>
+  </button>
+
+  <div class="clock-big" id="clockBig">সকাল ০:০০:০০</div>
+  <div class="date-line" id="dateLine"></div>
+  <div class="sync-note" id="syncNote">সময় যাচাই করা হচ্ছে...</div>
+  <button class="install-btn" id="installBtn" type="button" hidden>📲 হোম স্ক্রিনে যোগ করুন</button>
+
+  <div class="status-card">
+    <div class="badge" id="badge">লোড হচ্ছে...</div>
+    <div class="status-msg" id="statusMsg">নামাজের সময়সূচি যাচাই করা হচ্ছে...</div>
+    <div class="countdown-label" id="countdownLabel">পরবর্তী ওয়াক্ত শুরু হতে বাকি</div>
+    <div class="countdown-time" id="countdownTime">০০:০০:০০</div>
+  </div>
+
+  <!-- রমজান মাসে শুধু এই কার্ড দেখা যায় -->
+  <div class="ramadan-card" id="ramCard" hidden>
+    <div class="ram-head">🌙 রমজান মাস</div>
+    <div class="ram-alert" id="ramAlert" hidden></div>
+    <div class="countdown-label" id="ramLabel"></div>
+    <div class="ram-count" id="ramCount">০০:০০:০০</div>
+    <div class="prayer-row"><span>সেহরি শেষ</span><span id="ramSehri"></span></div>
+    <div class="prayer-row"><span>ফজরের আজান</span><span id="ramFajr"></span></div>
+    <div class="prayer-row"><span>ইফতার</span><span id="ramIftar"></span></div>
+    <div class="ram-note" id="ramNote"></div>
+  </div>
+
+  <div class="schedule-card">
+    <div class="schedule-header">
+      <span>আজকের সময়সূচি</span>
+      <span id="locLabel">মাদারগঞ্জ, জামালপুর</span>
+    </div>
+    <div id="scheduleList"></div>
+  </div>
+
+  <div class="schedule-card">
+    <div class="schedule-header">
+      <span>আরও সময় (সেহরি, ইশরাক, চাস্ত, হারাম সময়)</span>
+    </div>
+    <div class="extra-status" id="extraStatus" hidden></div>
+    <div id="extraList"></div>
+  </div>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+
+      // ---------- স্থির তথ্য ----------
+      const PLACE = {
+        lat: 24.8880,
+        lng: 89.7540,
+        name: "মাদারগঞ্জ, জামালপুর"
+      };
+
+      // বাংলাদেশ সবসময় UTC+6 (ডে-লাইট সেভিং নেই)। ফোনের টাইমজোন যা-ই হোক, এটাই ব্যবহার হবে।
+      const APP_VER = '5'; // নতুন সংস্করণ চিনতে ও পুরোনো ক্যাশ একবার মুছতে ব্যবহার হয়
+      const TZ_NAME = 'Asia/Dhaka';
+      const TZ_OFFSET_MS = 6 * 60 * 60 * 1000;
+      const MONTHS_AHEAD = 6;          // কতো মাসের সময়সূচি জমা রাখা হবে
+      const RESYNC_MS = 10 * 60 * 1000; // অনলাইনে থাকলে প্রতি ১০ মিনিটে ঘড়ি মেলানো
+
+      const DEFAULT_TIMINGS = {
+        Fajr: "05:13",
+        Sunrise: "06:33",
+        Dhuhr: "11:59",
+        Asr: "15:40",
+        Maghrib: "17:16",
+        Isha: "18:36"
+      };
+
+      const KEYS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
+      // রমজান: সেহরির শেষ সময় ফজরের আজানের কত মিনিট আগে ধরা হবে।
+      // ইসলামিক ফাউন্ডেশনের তালিকায় ব্যবধান প্রায় ৩ মিনিট; নিরাপদ থাকতে ৪ মিনিট ধরা হয়েছে।
+      const SEHRI_GAP_MIN = 4;
+      // বাংলাদেশে চাঁদ দেখা সাধারণত সৌদি আরবের একদিন পরে, তাই হিজরি তারিখ থেকে এক দিন পিছিয়ে ধরা হয়।
+      const RAMADAN_SHIFT_DAYS = 1;
+
+      // নামাজ পড়া নিষিদ্ধ (হারাম/মাকরুহ) সময় ও ইশরাকের আনুমানিক হিসাব (মিনিটে)।
+      // এগুলো প্রচলিত হিসাব; চাইলে এখানে সংখ্যা বদলানো যায়।
+      const HARAM_RISE_MIN = 15; // সূর্যোদয়ের পর যতক্ষণ নিষিদ্ধ (এরপর ইশরাক শুরু)
+      const HARAM_ZAWAL_MIN = 6; // জোহরের আগে দুপুরের নিষিদ্ধ সময়
+      const HARAM_SET_MIN = 15;  // সূর্যাস্তের আগে নিষিদ্ধ সময়
+
+      // রাত এই সময়ের পর থেকে এশার বদলে তাহাজ্জুদ ও সেহরি বলা হবে
+      const TAHAJJUD_FROM = '01:00';
+
+      const NAMES = {
+        Fajr: "ফজর",
+        Sunrise: "সূর্যোদয়",
+        Dhuhr: "জোহর",
+        Asr: "আসর",
+        Maghrib: "মাগরিব",
+        Isha: "এশা"
+      };
+
+      const NAMES_GEN = {
+        Fajr: "ফজরের",
+        Sunrise: "সূর্যোদয়ের",
+        Dhuhr: "জোহরের",
+        Asr: "আসরের",
+        Maghrib: "মাগরিবের",
+        Isha: "এশার"
+      };
+
+      const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+      const MONTHS_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+
+      const BN = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      const toBn = (s) => String(s).replace(/\d/g, (d) => BN[d]);
+      const pad = (n) => (n < 10 ? '0' + n : '' + n);
+
+      // ---------- লোকাল স্টোরেজ ----------
+      const LS = {
+        calendar: 'namaz:calendar_jamalpur_v3',
+        calSync: 'namaz:calendar_synced_at',
+        offset: 'namaz:clock_offset_v3',
+        clockSync: 'namaz:clock_synced_v3'
+      };
+
+      function sGet(k, f) {
+        try {
+          const v = localStorage.getItem(k);
+          return v ? JSON.parse(v) : f;
+        } catch (e) {
+          return f;
+        }
+      }
+
+      function sSet(k, v) {
+        try {
+          localStorage.setItem(k, JSON.stringify(v));
+        } catch (e) {}
+      }
+
+      let calendar = sGet(LS.calendar, {});            // { 'YYYY-MM-DD': {Fajr:'05:13', ...} }
+      let calSyncedAt = Number(sGet(LS.calSync, 0)) || 0;
+      let offsetMs = Number(sGet(LS.offset, 0)) || 0;   // ইন্টারনেট সময় − ফোনের সময়
+      let clockSyncedAt = Number(sGet(LS.clockSync, 0)) || 0;
+      let clockSyncedThisSession = false;
+      let clockTried = false;
+      let clockResp = 0;   // কতটা উৎস সাড়া দিয়েছে
+      let clockTotal = 0;  // মোট কতটা উৎসে চেষ্টা হয়েছে
+      let speechText = '';
+      let lastActiveKey = null;
+      let renderedDay = '';
+      let renderedActive = '__none__';
+      let renderedExtras = '';
+      let lastExtraKey = '__init__';
+
+      // ---------- সময়: ঘড়ি + ঢাকা টাইমজোন ----------
+      // সঠিক "এখন" = ফোনের ঘড়ি + সর্বশেষ ইন্টারনেট থেকে জানা পার্থক্য
+      const nowMs = () => Date.now() + offsetMs;
+
+      // এক মুহূর্তকে ঢাকার তারিখ/সময়ে ভাঙা (UTC গেটার দিয়ে, তাই ডিভাইস টাইমজোন কোনো প্রভাব ফেলে না)
+      function dhaka(ms) {
+        const d = new Date(ms + TZ_OFFSET_MS);
+        return {
+          y: d.getUTCFullYear(),
+          mo: d.getUTCMonth(),
+          d: d.getUTCDate(),
+          h: d.getUTCHours(),
+          mi: d.getUTCMinutes(),
+          s: d.getUTCSeconds(),
+          wd: d.getUTCDay()
+        };
+      }
+
+      const dayKey = (y, mo, d) => `${y}-${pad(mo + 1)}-${pad(d)}`;
+
+      // ঢাকার ঘড়িতে y-mo-d তারিখের "HH:MM" সময়ের আসল (UTC) মিলিসেকেন্ড
+      function atDhaka(y, mo, d, hhmm) {
+        const [h, m] = String(hhmm || '').split(' ')[0].split(':').map(Number);
+        return Date.UTC(y, mo, d, h || 0, m || 0, 0, 0) - TZ_OFFSET_MS;
+      }
+
+      function addDays(y, mo, d, n) {
+        const t = new Date(Date.UTC(y, mo, d + n));
+        return { y: t.getUTCFullYear(), mo: t.getUTCMonth(), d: t.getUTCDate() };
+      }
+
+      // ---------- ওয়াক্তের সময় ----------
+      function timingsFor(y, mo, d) {
+        const key = dayKey(y, mo, d);
+        if (calendar[key]) return calendar[key];
+
+        // সেভ করা তালিকায় ওই দিন না থাকলে সবচেয়ে কাছের দিনের সময় (পার্থক্য খুব সামান্য)
+        const target = Date.UTC(y, mo, d);
+        let best = null;
+        let bestDiff = Infinity;
+        Object.keys(calendar).forEach((k) => {
+          const [yy, mm, dd] = k.split('-').map(Number);
+          const diff = Math.abs(Date.UTC(yy, mm - 1, dd) - target);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            best = calendar[k];
+          }
+        });
+        return best || DEFAULT_TIMINGS;
+      }
+
+      function hasTimingsFor(y, mo, d) {
+        return !!calendar[dayKey(y, mo, d)];
+      }
+
+      // ---------- রমজান শনাক্ত (নেট ছাড়াও চলে) ----------
+      // সেভ করা হিজরি মাস থেকে; না থাকলে ফোনের হিজরি ক্যালেন্ডার থেকে
+      function hijriMonthOf(y, mo, d) {
+        const c = calendar[dayKey(y, mo, d)];
+        if (c && c.hm) return c.hm;
+        try {
+          const s = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { month: 'numeric', timeZone: 'UTC' })
+            .format(new Date(Date.UTC(y, mo, d, 12)));
+          return parseInt(s, 10) || 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function isRamadan(y, mo, d) {
+        const p = addDays(y, mo, d, -RAMADAN_SHIFT_DAYS);
+        return hijriMonthOf(p.y, p.mo, p.d) === 9;
+      }
+
+      // ---------- বাংলা বলা/লেখার সহায়ক ----------
+      function periodBn(h) {
+        if (h >= 4 && h < 6) return "ভোর";
+        if (h >= 6 && h < 12) return "সকাল";
+        if (h >= 12 && h < 15) return "দুপুর";
+        if (h >= 15 && h < 18) return "বিকেল";
+        if (h >= 18 && h < 20) return "সন্ধ্যা";
+        return "রাত";
+      }
+
+      function fmt12(h, m) {
+        return `${periodBn(h)} ${toBn(h % 12 || 12)}:${toBn(pad(m))}`;
+      }
+
+      // "০ ঘণ্টা" কখনো বলা হবে না: শুধু মিনিট থাকলে মিনিট, ঘণ্টা থাকলে ঘণ্টা (আর মিনিট থাকলে মিনিটও)
+      function durationBn(totalSec, forSpeech) {
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const n = (x) => (forSpeech ? String(x) : toBn(x));
+        const parts = [];
+        if (h > 0) parts.push(`${n(h)} ঘণ্টা`);
+        if (m > 0) parts.push(`${n(m)} মিনিট`);
+        if (!parts.length) return 'এক মিনিটেরও কম';
+        return parts.join(' ');
+      }
+
+      // "বিকেল ৩টা ২৫ মিনিট" / ঠিক ঘণ্টায় "বিকেল ৩টা বাজে"
+      function clockBn(h24, m, forSpeech) {
+        const n = (x) => (forSpeech ? String(x) : toBn(x));
+        const h12 = h24 % 12 || 12;
+        return m === 0
+          ? `${periodBn(h24)} ${n(h12)}টা বাজে`
+          : `${periodBn(h24)} ${n(h12)}টা ${n(m)} মিনিট`;
+      }
+
+      // ---------- ইন্টারনেট: ঘড়ি মেলানো ----------
+      // সব উৎস একসাথে ডাকা হয়; যেগুলো পরস্পর মেলে শুধু সেগুলোর সময় ধরা হয়।
+      const okJson = async (r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      };
+      const CLOCK_SOURCES = [
+        // ১) অ্যাপের নিজের সাইটের সার্ভার (শুধু https/http লিংকে খুললে কাজ করে; ফাইল হিসেবে খুললে বাদ)।
+        //    manifest.json-এর বদলে এখন পেজের নিজের ঠিকানায় HEAD পাঠানো হয়, তাই ৪০৪ আসবে না।
+        { n: 'সাইট', f: async () => {
+          if (!/^https?:$/.test(location.protocol)) throw new Error('ফাইল-মোড');
+          const base = location.origin + location.pathname;
+          let r = await fetch(`${base}?__t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          if (!r.ok) r = await fetch(`${location.origin}/?__t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const v = Date.parse(r.headers.get('date') || '');
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v + (Number(r.headers.get('age')) || 0) * 1000 + 500;
+        } },
+        // ২) timeapi.io: ঢাকার সময় সরাসরি
+        { n: 'timeapi', f: async () => {
+          const j = await okJson(await fetch(`https://timeapi.io/api/time/current/zone?timeZone=${TZ_NAME}`, { cache: 'no-store' }));
+          const str = String((j && j.dateTime) || '').replace(/(\.\d{3})\d*$/, '$1');
+          const v = Date.parse(str + '+06:00');
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v;
+        } },
+        // ৩) aladhan
+        { n: 'aladhan', f: async () => {
+          const j = await okJson(await fetch(`https://api.aladhan.com/v1/currentTimestamp?zone=${TZ_NAME}`, { cache: 'no-store' }));
+          const v = Number(j && j.data);
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v * 1000 + 500; // সেকেন্ডে কাটা, তাই গড়ে আধা সেকেন্ড যোগ
+        } },
+        // ৪) worldtimeapi
+        { n: 'worldtime', f: async () => {
+          const j = await okJson(await fetch(`https://worldtimeapi.org/api/timezone/${TZ_NAME}`, { cache: 'no-store' }));
+          const v = Number(j && j.unixtime);
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v * 1000 + 500;
+        } }
+        ,
+        // ৫) Cloudflare trace (ts=সেকেন্ড)
+        { n: 'cloudflare', f: async () => {
+          const r = await fetch(`https://www.cloudflare.com/cdn-cgi/trace?__t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const m = /ts=(\d+)/.exec(await r.text());
+          if (!m) throw new Error('bad');
+          return Number(m[1]) * 1000 + 500;
+        } },
+        // ৬) time.now
+        { n: 'timenow', f: async () => {
+          const j = await okJson(await fetch(`https://time.now/developer/api/timezone/${TZ_NAME}`, { cache: 'no-store' }));
+          const v = Number(j && j.unixtime);
+          if (!isFinite(v) || v <= 0) throw new Error('bad');
+          return v * 1000 + 500;
+        } }
+      ];
+
+      let clockReport = ''; // কোন উৎস পেরেছে/পারেনি, সমস্যা বোঝার জন্য
+
+      async function syncClock() {
+        // navigator.onLine-এর ওপর ভরসা করা হয় না (কিছু ফোনে ভুল বলে); সরাসরি চেষ্টা করে দেখা হয়
+        const withTimeout = (p, ms) => Promise.race([
+          p,
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+        ]);
+        const results = await Promise.all(CLOCK_SOURCES.map(async (src) => {
+          try {
+            const t0 = Date.now();
+            const serverMs = await withTimeout(src.f(), 7000);
+            const t1 = Date.now();
+            // নেটওয়ার্ক দেরির অর্ধেক ধরে হিসাব
+            return { n: src.n, off: serverMs - (t0 + t1) / 2, rtt: t1 - t0 };
+          } catch (e) {
+            const why = e && e.name === 'TypeError' ? 'নেটওয়ার্ক' : String((e && e.message) || 'ভুল').slice(0, 12);
+            return { n: src.n, fail: why };
+          }
+        }));
+        clockTried = true;
+        clockReport = results.map((r) => (r.fail ? `${r.n} ✗ ${r.fail}` : `${r.n} ✓`)).join(' · ');
+
+        const ok = results.filter((r) => !r.fail);
+        clockResp = ok.length;
+        clockTotal = results.length;
+        let best = [];
+        for (const a of ok) {
+          const grp = ok.filter((b) => Math.abs(b.off - a.off) <= 90000);
+          if (grp.length > best.length) best = grp;
+        }
+
+        let pick = null;
+        if (best.length >= 2) {
+          pick = best.slice().sort((x, y) => x.rtt - y.rtt)[0];
+        } else if (ok.length === 1) {
+          // একটাই উৎস পাওয়া গেলে: ছোট পার্থক্য, অথবা ফোনের টাইমজোন বাংলাদেশের না হলে তবেই মানা হয়
+          const o = ok[0];
+          // নিজের সাইটের (GitHub) সার্ভার সবচেয়ে নির্ভরযোগ্য: একা সাড়া দিলেও মানা হয়, ফোনের ঘড়ি যত ভুলই হোক।
+          // অন্য উৎস একা সাড়া দিলে শুধু ছোট পার্থক্য হলে মানা হয়।
+          if (o.n === 'সাইট' || Math.abs(o.off) <= 120000 || new Date().getTimezoneOffset() !== -360) pick = o;
+        }
+        if (!pick) {
+          updateSyncNote();
+          return false;
+        }
+
+        offsetMs = pick.off;
+        clockSyncedAt = Date.now() + offsetMs;
+        clockSyncedThisSession = true;
+        sSet(LS.offset, offsetMs);
+        sSet(LS.clockSync, clockSyncedAt);
+        updateSyncNote();
+        return true;
+      }
+
+      // ---------- ইন্টারনেট: ৬ মাসের সময়সূচি ----------
+      const cleanT = (s) => String(s || '').split(' ')[0];
+
+      async function fetchMonth(y, m) {
+        const url = `https://api.aladhan.com/v1/calendar?latitude=${PLACE.lat}&longitude=${PLACE.lng}` +
+          `&method=1&school=1&month=${m}&year=${y}&timezonestring=${TZ_NAME}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        const j = await res.json();
+        if (!j || !Array.isArray(j.data)) throw new Error('bad calendar');
+        const out = {};
+        j.data.forEach((item) => {
+          const [dd, mm, yy] = item.date.gregorian.date.split('-');
+          const t = item.timings;
+          out[`${yy}-${mm}-${dd}`] = {
+            Fajr: cleanT(t.Fajr),
+            Sunrise: cleanT(t.Sunrise),
+            Dhuhr: cleanT(t.Dhuhr),
+            Asr: cleanT(t.Asr),
+            Maghrib: cleanT(t.Maghrib),
+            Isha: cleanT(t.Isha),
+            hm: Number(item.date.hijri && item.date.hijri.month && item.date.hijri.month.number) || 0
+          };
+        });
+        return out;
+      }
+
+      function daysCoveredAhead(p) {
+        let n = 0;
+        for (let i = 0; i < 400; i++) {
+          const a = addDays(p.y, p.mo, p.d, i);
+          if (!hasTimingsFor(a.y, a.mo, a.d)) break;
+          n++;
+        }
+        return n;
+      }
+
+      let calBusy = false;
+      async function syncCalendar(force) {
+        if (calBusy) return;
+        const p = dhaka(nowMs());
+
+        // দরকার হলে তবেই আনবে: জোর করে বললে, ১ দিনের বেশি পুরোনো হলে, বা ৬০ দিনের কম বাকি থাকলে
+        const stale = nowMs() - calSyncedAt > 24 * 3600 * 1000;
+        const shortCover = daysCoveredAhead(p) < 60;
+        if (!force && !stale && !shortCover) return;
+
+        calBusy = true;
+        try {
+          const jobs = [];
+          for (let i = 0; i < MONTHS_AHEAD; i++) {
+            const t = new Date(Date.UTC(p.y, p.mo + i, 1));
+            jobs.push(fetchMonth(t.getUTCFullYear(), t.getUTCMonth() + 1));
+          }
+          const results = await Promise.allSettled(jobs);
+          const merged = Object.assign({}, calendar);
+          let ok = 0;
+          results.forEach((r) => {
+            if (r.status === 'fulfilled') {
+              Object.assign(merged, r.value);
+              ok++;
+            }
+          });
+
+          if (ok > 0) {
+            // ৩০ দিনের আগের পুরোনো তারিখ ফেলে দেওয়া (জায়গা বাঁচাতে)
+            const cutoff = Date.UTC(p.y, p.mo, p.d - 30);
+            Object.keys(merged).forEach((k) => {
+              const [yy, mm, dd] = k.split('-').map(Number);
+              if (Date.UTC(yy, mm - 1, dd) < cutoff) delete merged[k];
+            });
+            calendar = merged;
+            calSyncedAt = nowMs();
+            sSet(LS.calendar, calendar);
+            sSet(LS.calSync, calSyncedAt);
+            renderedDay = ''; // নতুন সময় দিয়ে আবার আঁকতে
+          }
+        } catch (e) {
+          // নেট দুর্বল হলে সেভ করা তালিকাই চলবে
+        } finally {
+          calBusy = false;
+        }
+      }
+
+      async function syncAll(force) {
+        await syncClock();      // আগে ঘড়ি, কারণ তারিখ/মাস এর ওপর নির্ভর করে
+        await syncCalendar(force);
+        updateSyncNote();
+      }
+
+      // ---------- অবস্থা দেখানো ----------
+      // ফোনের টাইমজোন বাংলাদেশ (UTC+6) না হলে ইন্টারনেট ছাড়া সময় ভুল হতে পারে, তাই সতর্কতা
+      function tzWarn() {
+        return new Date().getTimezoneOffset() === -360
+          ? ''
+          : ' · ⚠️ ফোনের টাইমজোন বাংলাদেশ (UTC+6) নয়, সময় ভুল হতে পারে';
+      }
+
+      function updateSyncNote() {
+        const el = $('syncNote');
+        const ver = ` · সংস্করণ ${toBn(APP_VER)}`;
+        const cnt = ` (${toBn(clockResp)}/${toBn(clockTotal)} উৎস সাড়া দিয়েছে)` + (clockReport ? ` [${clockReport}]` : '');
+        if (clockSyncedThisSession) {
+          el.className = 'sync-note online';
+          let upd = '';
+          if (calSyncedAt > 0) {
+            const q = dhaka(calSyncedAt);
+            upd = ` · সময়সূচি আপডেট: ${toBn(q.d)} ${MONTHS_BN[q.mo]}`;
+          }
+          // ফোনের ঘড়ি ১ মিনিটের বেশি ভুল থাকলে কতটা ঠিক করা হলো তা জানানো
+          let fix = '';
+          const driftMin = Math.round(Math.abs(offsetMs) / 60000);
+          if (driftMin >= 1) {
+            fix = ` · ফোনের ঘড়ি ${toBn(driftMin)} মিনিট ${offsetMs > 0 ? 'পিছিয়ে' : 'এগিয়ে'} ছিল, ঠিক করা হয়েছে`;
+          }
+          el.textContent = '🟢 ইন্টারনেট সময় অনুযায়ী চলছে (বাংলাদেশ সময়)' + fix + upd + ver;
+        } else if (!clockTried) {
+          el.className = 'sync-note';
+          el.textContent = '⏳ ইন্টারনেট থেকে সময় মেলানো হচ্ছে...' + ver;
+        } else if (clockResp > 0) {
+          el.className = 'sync-note offline';
+          el.textContent = '⚠️ সময়ের উৎসগুলোর উত্তর মেলেনি, তাই ফোনের ঘড়ি অনুযায়ী চলছে' + cnt + tzWarn() + ver;
+        } else if (clockSyncedAt > 0) {
+          const p = dhaka(clockSyncedAt);
+          el.className = 'sync-note offline';
+          el.textContent = `📴 অফলাইন — ${toBn(p.d)} ${MONTHS_BN[p.mo]}, ${fmt12(p.h, p.mi)} এ মেলানো সময় অনুযায়ী চলছে` + tzWarn() + ver;
+        } else {
+          el.className = 'sync-note offline';
+          el.textContent = '📴 ইন্টারনেট থেকে সময় পাওয়া যায়নি — ফোনের ঘড়ি (বাংলাদেশ সময়) অনুযায়ী চলছে' + cnt + tzWarn() + ver;
+        }
+      }
+
+      // ---------- ওয়াক্ত হিসাব ----------
+      function getInfo(now) {
+        const p = dhaka(now);
+        const T = timingsFor(p.y, p.mo, p.d);
+        const nx = addDays(p.y, p.mo, p.d, 1);
+        const T2 = timingsFor(nx.y, nx.mo, nx.d);
+
+        const fajr = atDhaka(p.y, p.mo, p.d, T.Fajr);
+        const sunrise = atDhaka(p.y, p.mo, p.d, T.Sunrise);
+        const dhuhr = atDhaka(p.y, p.mo, p.d, T.Dhuhr);
+        const asr = atDhaka(p.y, p.mo, p.d, T.Asr);
+        const maghrib = atDhaka(p.y, p.mo, p.d, T.Maghrib);
+        const isha = atDhaka(p.y, p.mo, p.d, T.Isha);
+        const nextFajr = atDhaka(nx.y, nx.mo, nx.d, T2.Fajr);
+
+        if (now >= fajr && now < sunrise) {
+          return { active: 'Fajr', next: 'Dhuhr', nextTime: dhuhr, endTime: sunrise, farz: true, T };
+        }
+        if (now >= sunrise && now < dhuhr) {
+          return { active: null, next: 'Dhuhr', nextTime: dhuhr, endTime: null, farz: false, T };
+        }
+        if (now >= dhuhr && now < asr) {
+          return { active: 'Dhuhr', next: 'Asr', nextTime: asr, endTime: asr, farz: true, T };
+        }
+        if (now >= asr && now < maghrib) {
+          return { active: 'Asr', next: 'Maghrib', nextTime: maghrib, endTime: maghrib, farz: true, T };
+        }
+        if (now >= maghrib && now < isha) {
+          return { active: 'Maghrib', next: 'Isha', nextTime: isha, endTime: isha, farz: true, T };
+        }
+        if (now >= isha) {
+          return { active: 'Isha', next: 'Fajr', nextTime: nextFajr, endTime: nextFajr, farz: true, T };
+        }
+        // রাত ১টা থেকে ফজরের আগ পর্যন্ত: তাহাজ্জুদ (সেহরি শেষ না হওয়া পর্যন্ত সেহরিও)
+        if (now >= atDhaka(p.y, p.mo, p.d, TAHAJJUD_FROM)) {
+          const sehriEnd = fajr - SEHRI_GAP_MIN * 60000;
+          const sehri = now < sehriEnd;
+          return { active: null, tahajjud: true, sehri, next: 'Fajr', nextTime: fajr, endTime: sehri ? sehriEnd : fajr, farz: false, T };
+        }
+        // মাঝরাত থেকে রাত ১টা পর্যন্ত: গত রাতের এশার ওয়াক্তই চলছে
+        return { active: 'Isha', next: 'Fajr', nextTime: fajr, endTime: fajr, farz: true, T };
+      }
+
+      function renderSchedule(active, T, dkey, ramToday) {
+        const cacheKey = dkey + (ramToday ? ':r' : '');
+        if (renderedDay === cacheKey && renderedActive === active) return;
+        renderedDay = cacheKey;
+        renderedActive = active;
+
+        const list = $('scheduleList');
+        list.innerHTML = '';
+        KEYS.forEach((k) => {
+          if (!T[k]) return;
+          const [h, m] = T[k].split(':').map(Number);
+          const row = document.createElement('div');
+          row.className = 'prayer-row' + (active === k ? ' active' : '');
+          const label = (k === 'Maghrib' && ramToday) ? 'মাগরিব (ইফতার)' : NAMES[k];
+          row.innerHTML = `<span>${label}</span><span>${fmt12(h, m)}</span>`;
+          list.appendChild(row);
+        });
+        $('locLabel').textContent = PLACE.name;
+      }
+
+      // ---------- আরও সময়: সেহরি/তাহাজ্জুদ, ইশরাক, চাস্ত, হারাম সময় ----------
+      const MIN_MS = 60000;
+
+      function extraTimes(T, y, mo, d) {
+        const at = (hhmm) => atDhaka(y, mo, d, hhmm);
+        const fajr = at(T.Fajr);
+        const sunrise = at(T.Sunrise);
+        const dhuhr = at(T.Dhuhr);
+        const asr = at(T.Asr);
+        const maghrib = at(T.Maghrib);
+        const isha = at(T.Isha);
+
+        // তাহাজ্জুদ ও সেহরি: রাত ১টা থেকে
+        const tahajjudStart = atDhaka(y, mo, d, TAHAJJUD_FROM);
+        const sehriEnd = fajr - SEHRI_GAP_MIN * MIN_MS;
+
+        // চাস্ত: সূর্যোদয় থেকে সূর্যাস্তের দিনের এক-চতুর্থাংশ পার হলে শুরু, দুপুরের নিষিদ্ধ সময়ের আগে শেষ
+        const ishraqStart = sunrise + HARAM_RISE_MIN * MIN_MS;
+        const chastStart = sunrise + Math.round((maghrib - sunrise) / 4);
+        const zawalStart = dhuhr - HARAM_ZAWAL_MIN * MIN_MS;
+        const chastEnd = zawalStart;
+        const setStart = maghrib - HARAM_SET_MIN * MIN_MS;
+
+        return { fajr, sunrise, dhuhr, asr, maghrib, isha, tahajjudStart, sehriEnd,
+                 ishraqStart, chastStart, chastEnd, zawalStart, setStart };
+      }
+
+      // এখন কোন অতিরিক্ত সময় চলছে (তাহাজ্জুদ/ইশরাক/চাস্ত/হারাম) এবং শেষ হতে কত বাকি
+      function extraStatus(now, X) {
+        const wins = [
+          { key: 'tah',   s: X.tahajjudStart, e: X.sehriEnd,   say: 'এখন সেহরি ও তাহাজ্জুদের সময় চলছে।', tail: 'শেষ হতে বাকি' },
+          { key: 'hr',    s: X.sunrise,       e: X.ishraqStart, say: 'এখন সূর্যোদয়ের হারাম সময়, নামাজ পড়া নিষেধ।', tail: 'শেষ হতে বাকি', haram: true },
+          { key: 'ish',   s: X.ishraqStart,   e: X.chastStart, say: 'এখন ইশরাকের সময় চলছে।', tail: 'চাস্ত শুরু হতে বাকি' },
+          { key: 'chast', s: X.chastStart,    e: X.chastEnd,   say: 'এখন চাস্তের সময় চলছে।', tail: 'শেষ হতে বাকি' },
+          { key: 'hz',    s: X.zawalStart,    e: X.dhuhr,      say: 'এখন দুপুরের হারাম সময়, নামাজ পড়া নিষেধ।', tail: 'শেষ হতে বাকি', haram: true },
+          { key: 'hs',    s: X.setStart,      e: X.maghrib,    say: 'এখন সূর্যাস্তের আগের হারাম সময়, নামাজ পড়া নিষেধ।', tail: 'শেষ হতে বাকি', haram: true }
+        ];
+        for (const w of wins) {
+          if (now >= w.s && now < w.e) {
+            const sec = Math.max(0, Math.floor((w.e - now) / 1000));
+            const left = durationBn(sec, true);
+            const leftBn = durationBn(sec, false);
+            return {
+              key: w.key,
+              haram: !!w.haram,
+              speech: ` ${w.say} ${w.tail} ${left}।`,
+              text: `${w.say.replace('এখন ', 'এখন ')} ${w.tail} ${leftBn}`
+            };
+          }
+        }
+        return { key: null, haram: false, speech: '', text: '' };
+      }
+
+      function renderExtras(T, y, mo, d) {
+        const key = dayKey(y, mo, d) + ':' + Object.keys(T).length;
+        if (renderedExtras === key) return;
+        renderedExtras = key;
+
+        const X = extraTimes(T, y, mo, d);
+        const tm = (ms) => { const q = dhaka(ms); return fmt12(q.h, q.mi); };
+
+        const rows = [
+          ['সেহরি ও তাহাজ্জুদ শুরু', tm(X.tahajjudStart), '', 'tah'],
+          ['সেহরি ও তাহাজ্জুদ শেষ', tm(X.sehriEnd), '', ''],
+          ['ফজর শুরু', tm(X.fajr), '', ''],
+          ['সূর্যোদয় শুরু', tm(X.sunrise), '', ''],
+          ['হারাম সময় (সূর্যোদয়)', `${tm(X.sunrise)} – ${tm(X.ishraqStart)}`, 'haram', 'hr'],
+          ['ইশরাক শুরু', tm(X.ishraqStart), '', 'ish'],
+          ['চাস্ত শুরু', tm(X.chastStart), '', 'chast'],
+          ['চাস্ত শেষ', tm(X.chastEnd), '', ''],
+          ['হারাম সময় (দুপুর)', `${tm(X.zawalStart)} – ${tm(X.dhuhr)}`, 'haram', 'hz'],
+          ['জোহর শুরু', tm(X.dhuhr), '', ''],
+          ['আসর শুরু', tm(X.asr), '', ''],
+          ['হারাম সময় (সূর্যাস্তের আগে)', `${tm(X.setStart)} – ${tm(X.maghrib)}`, 'haram', 'hs'],
+          ['সূর্যাস্ত', tm(X.maghrib), '', ''],
+          ['ইফতার ও মাগরিব শুরু', tm(X.maghrib), '', ''],
+          ['মাগরিবের ওয়াক্ত শেষ', tm(X.isha), '', ''],
+          ['এশা শুরু', tm(X.isha), '', '']
+        ];
+
+        const list = $('extraList');
+        list.innerHTML = '';
+        rows.forEach(([label, val, cls, k]) => {
+          const row = document.createElement('div');
+          row.className = 'prayer-row' + (cls ? ' ' + cls : '');
+          if (k) row.dataset.k = k;
+          row.innerHTML = `<span>${label}</span><span>${val}</span>`;
+          list.appendChild(row);
+        });
+        lastExtraKey = '__redraw__';
+      }
+
+      // এখন চলা অতিরিক্ত সময়টা কার্ডে হাইলাইট ও উপরে লেখা (প্রতি সেকেন্ডে হালকা আপডেট)
+      function updateExtraStatus(st) {
+        const box = $('extraStatus');
+        const txt = st.text;
+        if (box.textContent !== txt) box.textContent = txt;
+        box.hidden = !txt;
+        box.classList.toggle('haram', st.haram);
+        if (lastExtraKey !== st.key) {
+          lastExtraKey = st.key;
+          document.querySelectorAll('#extraList .prayer-row').forEach((r) => {
+            r.classList.toggle('active', !!st.key && r.dataset.k === st.key);
+          });
+        }
+      }
+
+      // ---------- রমজান: সেহরি ও ইফতার ----------
+      function ramadanState(now, p) {
+        const ramToday = isRamadan(p.y, p.mo, p.d);
+        const nx = addDays(p.y, p.mo, p.d, 1);
+        const ramTomorrow = isRamadan(nx.y, nx.mo, nx.d);
+        if (!ramToday && !ramTomorrow) return { ramToday: false, show: false };
+
+        const T = timingsFor(p.y, p.mo, p.d);
+        const fajrT = atDhaka(p.y, p.mo, p.d, T.Fajr);
+        const iftarT = atDhaka(p.y, p.mo, p.d, T.Maghrib);
+        const sehriT = fajrT - SEHRI_GAP_MIN * 60000;
+
+        if (ramToday && now < iftarT) {
+          const stage = now < sehriT ? 'before' : (now < fajrT ? 'over' : 'fasting');
+          const target = stage === 'before' ? sehriT : (stage === 'over' ? fajrT : iftarT);
+          return { ramToday, show: true, stage, target, sehriT, fajrT, iftarT };
+        }
+
+        if (ramTomorrow) {
+          // আজ ইফতারের পর (বা রমজানের আগের দিন): আগামীকালের সেহরি
+          const T2 = timingsFor(nx.y, nx.mo, nx.d);
+          const fajr2 = atDhaka(nx.y, nx.mo, nx.d, T2.Fajr);
+          const iftar2 = atDhaka(nx.y, nx.mo, nx.d, T2.Maghrib);
+          const sehri2 = fajr2 - SEHRI_GAP_MIN * 60000;
+          return { ramToday, show: true, stage: 'night', target: sehri2, sehriT: sehri2, fajrT: fajr2, iftarT: iftar2 };
+        }
+        return { ramToday, show: false };
+      }
+
+      // কার্ড আঁকে এবং বলার জন্য বাড়তি বাক্য ফেরত দেয়
+      function renderRamadan(now, p) {
+        const st = ramadanState(now, p);
+        $('ramCard').hidden = !st.show;
+        if (!st.show) return { ramToday: st.ramToday, speech: '' };
+
+        const diff = Math.max(0, Math.floor((st.target - now) / 1000));
+        const dh = Math.floor(diff / 3600);
+        const dm = Math.floor((diff % 3600) / 60);
+        const ds = diff % 60;
+        const tf = (ms) => { const q = dhaka(ms); return fmt12(q.h, q.mi); };
+        const ts = (ms) => { const q = dhaka(ms); return clockBn(q.h, q.mi, true); };
+
+        const labels = {
+          before: 'সেহরি শেষ হতে বাকি',
+          over: 'ফজরের আজান হতে বাকি',
+          fasting: 'ইফতার হতে বাকি',
+          night: 'আগামীকাল সেহরি শেষ হতে বাকি'
+        };
+        $('ramLabel').textContent = labels[st.stage];
+        $('ramCount').textContent = `${toBn(pad(dh))}:${toBn(pad(dm))}:${toBn(pad(ds))}`;
+        $('ramSehri').textContent = tf(st.sehriT);
+        $('ramFajr').textContent = tf(st.fajrT);
+        $('ramIftar').textContent = tf(st.iftarT);
+        $('ramNote').textContent = `আজানের ${toBn(SEHRI_GAP_MIN)} মিনিট আগে সেহরি খাওয়া শেষ করুন।` +
+          (st.stage === 'night' ? ' এটি আগামীকালের সময়।' : '');
+
+        const alertEl = $('ramAlert');
+        if (st.stage === 'before' && diff <= 15 * 60) {
+          alertEl.hidden = false;
+          alertEl.textContent = `⏰ সেহরি শেষ হতে আর ${durationBn(diff, false)}। খাওয়া শেষ করুন।`;
+        } else if (st.stage === 'over') {
+          alertEl.hidden = false;
+          alertEl.textContent = 'সেহরির নির্ধারিত সময় শেষ হয়েছে।';
+        } else {
+          alertEl.hidden = true;
+        }
+
+        const left = durationBn(diff, true);
+        let speech = '';
+        if (st.stage === 'before') {
+          speech = ` রমজান মাস। সেহরি শেষ হতে বাকি ${left}। আজানের ${SEHRI_GAP_MIN} মিনিট আগে খাওয়া শেষ করুন।`;
+        } else if (st.stage === 'over') {
+          speech = ` সেহরির নির্ধারিত সময় শেষ হয়েছে। ইফতার হবে ${ts(st.iftarT)}।`;
+        } else if (st.stage === 'fasting') {
+          speech = ` ইফতার হতে বাকি ${left}।`;
+        } else {
+          speech = ` আগামীকাল সেহরি শেষ হবে ${ts(st.sehriT)}। আজানের ${SEHRI_GAP_MIN} মিনিট আগে খাওয়া শেষ করুন।`;
+        }
+        return { ramToday: st.ramToday, speech };
+      }
+
+      function tick() {
+        const now = nowMs();
+        const p = dhaka(now);
+
+        $('clockBig').textContent = `${periodBn(p.h)} ${toBn(p.h % 12 || 12)}:${toBn(pad(p.mi))}:${toBn(pad(p.s))}`;
+        $('dateLine').textContent = `${WEEKDAYS[p.wd]}, ${toBn(p.d)} ${MONTHS_BN[p.mo]} ${toBn(p.y)}`;
+
+        const info = getInfo(now);
+        lastActiveKey = info.active;
+
+        const target = (info.farz || info.tahajjud) ? info.endTime : info.nextTime;
+        const diff = Math.max(0, Math.floor((target - now) / 1000));
+        const dh = Math.floor(diff / 3600);
+        const dm = Math.floor((diff % 3600) / 60);
+        const ds = diff % 60;
+
+        const nextName = NAMES[info.next];
+        const nowSpeech = clockBn(p.h, p.mi, true);
+        const left = durationBn(diff, true);
+        const leftText = left === 'এক মিনিটেরও কম' ? left : `${left}`;
+
+        if (info.tahajjud) {
+          const title = info.sehri ? 'তাহাজ্জুদ ও সেহরি' : 'তাহাজ্জুদ';
+          const msg = info.sehri
+            ? 'এখন তাহাজ্জুদের নামাজ চলতেছে আর সেহরির সময় চলতেছে।'
+            : 'এখন তাহাজ্জুদের নামাজ চলতেছে। সেহরির সময় শেষ।';
+          const tail = info.sehri ? 'সেহরি শেষ হতে বাকি' : 'ফজর শুরু হতে বাকি';
+          $('badge').textContent = `এখন ${title}`;
+          $('statusMsg').textContent = msg;
+          $('countdownLabel').textContent = tail;
+          speechText = `এখন সময় ${nowSpeech}। ${msg} ${tail} ${leftText}।`;
+        } else if (info.farz) {
+          const aName = NAMES[info.active];
+          $('badge').textContent = `এখন ${aName} ওয়াক্ত`;
+          $('statusMsg').textContent = `এখন ${aName} নামাজের ওয়াক্ত চলছে। পরের নামাজ ${nextName}।`;
+          $('countdownLabel').textContent = `${aName} ওয়াক্ত শেষ হতে বাকি`;
+          speechText = `এখন সময় ${nowSpeech}। এখন ${aName} নামাজের ওয়াক্ত চলছে। ওয়াক্ত শেষ হতে বাকি ${leftText}।`;
+        } else {
+          $('badge').textContent = `এখন ফরজ নামাজের ওয়াক্ত নেই`;
+          $('statusMsg').textContent = `এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}।`;
+          $('countdownLabel').textContent = `${NAMES_GEN[info.next]} ওয়াক্ত শুরু হতে বাকি`;
+          speechText = `এখন সময় ${nowSpeech}। এখন কোনো ফরজ নামাজের ওয়াক্ত নেই। পরের নামাজ ${nextName}, শুরু হতে বাকি ${leftText}।`;
+        }
+
+        $('countdownTime').textContent = `${toBn(pad(dh))}:${toBn(pad(dm))}:${toBn(pad(ds))}`;
+
+        const ram = renderRamadan(now, p);
+        speechText += ram.speech;
+
+        renderSchedule(info.active, info.T, dayKey(p.y, p.mo, p.d), ram.ramToday);
+        renderExtras(info.T, p.y, p.mo, p.d);
+
+        // তাহাজ্জুদ/ইশরাক/চাস্ত/হারাম সময়ের অবস্থা: স্ক্রিনে ও কণ্ঠে
+        const est = extraStatus(now, extraTimes(info.T, p.y, p.mo, p.d));
+        // তাহাজ্জুদের কথা উপরের কার্ডেই আছে, তাই আবার বলা/দেখানো হবে না (শুধু সারিটা হাইলাইট হবে)
+        const isTah = est.key === 'tah';
+        updateExtraStatus(isTah ? { ...est, text: '' } : est);
+        if (!isTah) speechText += est.speech;
+      }
+
+      let speakId = 0;
+      let speakWatch = null;
+
+      function setSpeaking(on) {
+        $('speakBtn').classList.toggle('speaking', on);
+        if (!on && speakWatch) {
+          clearInterval(speakWatch);
+          speakWatch = null;
+        }
+      }
+
+      function speak() {
+        try {
+          if (!('speechSynthesis' in window)) return;
+          tick(); // ক্লিকের মুহূর্তের সময় দিয়ে টেক্সট নতুন করে বানানো
+          window.speechSynthesis.cancel();
+
+          const id = ++speakId; // পুরোনো বলা থামলে নতুনটার অ্যানিমেশন যেন বন্ধ না হয়
+          const done = () => { if (id === speakId) setSpeaking(false); };
+
+          const u = new SpeechSynthesisUtterance(speechText);
+          u.lang = 'bn-BD';
+          u.rate = 0.95;
+          const v = window.speechSynthesis.getVoices().find((x) => x.lang.includes('bn'));
+          if (v) u.voice = v;
+          u.onend = done;
+          u.onerror = done;
+
+          setSpeaking(true); // চাপ দেওয়ামাত্র ৪টা দাণ্ড উঠানামা শুরু
+          window.speechSynthesis.speak(u);
+
+          // কিছু ফোনে onend আসে না, তাই বলা শেষ হলো কিনা নিজেও দেখে নেওয়া
+          const startedAt = Date.now();
+          speakWatch = setInterval(() => {
+            const s = window.speechSynthesis;
+            if (id !== speakId) return;
+            if (!s.speaking && !s.pending && Date.now() - startedAt > 1500) done();
+            if (Date.now() - startedAt > 60000) done();
+          }, 500);
+        } catch (e) {
+          setSpeaking(false);
+        }
+      }
+
+      $('speakBtn').addEventListener('click', speak);
+
+      // "হোম স্ক্রিনে যোগ করুন" বাটন: ফোন ইনস্টল করতে দিলেই কেবল দেখা যায়
+      let deferredInstall = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstall = e;
+        $('installBtn').hidden = false;
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredInstall = null;
+        $('installBtn').hidden = true;
+      });
+      $('installBtn').addEventListener('click', async () => {
+        if (!deferredInstall) return;
+        try {
+          deferredInstall.prompt();
+          await deferredInstall.userChoice;
+        } catch (e) {}
+        deferredInstall = null;
+        $('installBtn').hidden = true;
+      });
+
+      window.addEventListener('online', () => syncAll(true));
+      window.addEventListener('offline', updateSyncNote);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') syncAll(false);
+      });
+
+      // একবারের পরিষ্কার: নতুন সংস্করণ প্রথমবার খুললে পুরোনো ক্যাশ ও ভুল ঘড়ির পার্থক্য মুছে নতুন করে লোড হয়
+      let migrating = false;
+      try {
+        if (localStorage.getItem('namaz:app_ver') !== APP_VER) {
+          localStorage.setItem('namaz:app_ver', APP_VER);
+          localStorage.removeItem('namaz:clock_offset_ms');
+          localStorage.removeItem('namaz:clock_synced_at');
+          migrating = true;
+          (async () => {
+            try {
+              if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map((r) => r.unregister()));
+              }
+              if (window.caches) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((k) => caches.delete(k)));
+              }
+            } catch (e) {}
+            location.reload();
+          })();
+        }
+      } catch (e) {}
+
+      if (!migrating && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('service-worker.js').catch(() => {});
+      }
+
+      updateSyncNote();
+      tick();
+      setInterval(tick, 1000);
+      setInterval(() => syncAll(false), RESYNC_MS);
+      syncAll(false);
+    })();
+  </script>
+</body>
+</html>
